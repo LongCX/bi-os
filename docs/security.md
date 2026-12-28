@@ -9,7 +9,7 @@ bi-os đặt nhiều lớp bảo vệ, và trang này nói thật về từng l�
 | [Tường lửa chiều vào](#chiều-vào) | Chặn tất cả, trừ RDP từ mạng nội bộ và Tailscale | Cổng do Docker mở ra mạng |
 | [Tường lửa chiều ra](#chiều-ra) | Hỏi mọi kết nối mới | Container, máy ảo |
 | [Quyền của ứng dụng](#clipboard-camera-micro) | Hỏi trước khi đọc clipboard, dùng camera, micro | Mã độc chạy bằng tài khoản của bạn |
-| [DNS mã hoá](#dns) | Quad9 qua DNS-over-TLS | Địa chỉ IP bạn kết nối tới |
+| [DNS mã hoá](#dns) | Quad9 (mặc định) hoặc hồ sơ NextDNS của bạn, qua DNS-over-TLS | Địa chỉ IP bạn kết nối tới |
 | [Vault](#vault) | LUKS2, AES-256-XTS, Argon2id | Mật khẩu yếu, USB bị sửa đổi |
 
 Các lớp này giúp hạn chế ứng dụng gom dữ liệu hay kết nối ngoài ý bạn. Nhưng chúng không thay được sự cẩn thận của chính
@@ -100,8 +100,21 @@ soát clipboard chỉ chạy với đúng phiên bản KWin trong ISO; nếu KWi
 
 ## DNS
 
-DNS là "danh bạ" đổi tên trang web thành địa chỉ máy. Mọi ứng dụng đều dùng DNS đã mã hoá của hệ thống. Khi Quad9 hoặc NextDNS không phản hồi, việc tra tên dừng lại thay vì chuyển sang
-máy chủ khác. Khi bật WireGuard có DNS riêng, DNS đó được dùng cho đường hầm. DNS của container không mã hoá.
+DNS là "danh bạ" đổi tên trang web thành địa chỉ máy. Mọi ứng dụng đều dùng DNS đã mã hoá của hệ thống. Bạn chọn một trong
+hai:
+
+| Lựa chọn | Ai tra tên cho bạn | Chặn và nhật ký |
+|---|---|---|
+| **Quad9** (mặc định) | Máy chủ công cộng của Quad9 | Theo chính sách của Quad9 |
+| **NextDNS** | Hồ sơ của bạn tại NextDNS | Theo cài đặt trong tài khoản; NextDNS giữ nhật ký, có thể kèm tên máy bạn đặt |
+
+[Cách chọn NextDNS](user-guide.md#dùng-hồ-sơ-nextdns-của-bạn). Những điều cần biết:
+
+- Khi Quad9 hoặc NextDNS không phản hồi, việc tra tên dừng lại thay vì chuyển sang máy chủ khác.
+- DNS mã hoá che nội dung câu hỏi trên đường đi, nhưng bên trả lời vẫn thấy bạn hỏi trang nào.
+- **Wi-Fi sign-in page** tắt DNS mã hoá trong 5 phút. Lúc đó mạng Wi-Fi thấy được các trang bạn tra.
+- Khi bật WireGuard có DNS riêng, DNS đó được dùng cho đường hầm.
+- DNS của container không mã hoá.
 
 ## Điều khiển từ xa
 

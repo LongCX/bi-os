@@ -7,7 +7,7 @@
 | [Incoming firewall](#incoming) | Blocks everything except RDP from the local network and Tailscale | Ports that Docker opens to the network |
 | [Outgoing firewall](#outgoing) | Asks about every new connection | Containers, virtual machines |
 | [App permissions](#clipboard-camera-microphone) | Asks before an app reads the clipboard or uses camera or microphone | Malware running as your user |
-| [Encrypted DNS](#dns) | Quad9 over DNS-over-TLS | The IP addresses you connect to |
+| [Encrypted DNS](#dns) | Quad9 (default) or your NextDNS profile, over DNS-over-TLS | The IP addresses you connect to |
 | [Vault](#vault) | LUKS2, AES-256-XTS, Argon2id | A weak password, a tampered USB drive |
 
 These layers limit data collection and unwanted connections by apps. They are no substitute for not running malicious
@@ -95,8 +95,20 @@ works only with the exact KWin version of the image; if KWin is replaced, the co
 
 ## DNS
 
-All apps use the system's encrypted DNS. If Quad9 or NextDNS does not answer, lookups stop rather than go to another server.
-A WireGuard connection with its own DNS uses that for the tunnel. Containers' DNS is not encrypted.
+All apps use the system's encrypted DNS. You choose one of two:
+
+| Choice | Who answers your lookups | Blocking and logs |
+|---|---|---|
+| **Quad9** (default) | Quad9's public servers | As Quad9's policy says |
+| **NextDNS** | Your profile at NextDNS | As your account is set; NextDNS holds the logs, with the computer name if you set one |
+
+[How to choose NextDNS](user-guide.md#use-your-nextdns-profile). Good to know:
+
+- If Quad9 or NextDNS does not answer, lookups stop rather than go to another server.
+- Encrypted DNS hides your lookups on the way, but whoever answers them still sees which sites you ask for.
+- **Wi-Fi sign-in page** turns encrypted DNS off for 5 minutes. The Wi-Fi network can then see your lookups.
+- With a WireGuard tunnel that has its own DNS, that DNS is used for the tunnel.
+- DNS in containers is not encrypted.
 
 ## Remote desktop
 
