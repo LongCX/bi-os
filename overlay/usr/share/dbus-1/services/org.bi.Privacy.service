@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.bi.Privacy
+Exec=/usr/bin/bi-privacy

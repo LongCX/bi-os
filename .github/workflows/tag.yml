@@ -1,0 +1,19 @@
+name: Tag the version
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+# One after the other, so that two merges do not race for the same tag.
+concurrency: tag-version
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash .github/tag-version.sh

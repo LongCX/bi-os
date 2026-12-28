@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=bi-os session status
+Exec=bi-session
+Icon=drive-removable-media-usb
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
+NoDisplay=true

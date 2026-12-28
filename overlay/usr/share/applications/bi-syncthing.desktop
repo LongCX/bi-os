@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Syncthing
+Comment=Keep folders in sync (installed at the first click)
+Exec=bi-get syncthing
+Icon=bi-app-syncthing
+Categories=Network;FileTransfer;
+Actions=Stop;
+
+[Desktop Action Stop]
+Name=Stop Syncthing
+Exec=bi-syncthing stop

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install bi-os
+Exec=bi-install --if-asked
+OnlyShowIn=KDE;
+NoDisplay=true
+X-KDE-autostart-phase=2

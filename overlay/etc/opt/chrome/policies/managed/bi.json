@@ -1,0 +1,12 @@
+{
+  "MetricsReportingEnabled": false,
+  "UrlKeyedAnonymizedDataCollectionEnabled": false,
+  "SafeBrowsingExtendedReportingEnabled": false,
+  "SearchSuggestEnabled": false,
+  "BackgroundModeEnabled": false,
+  "DefaultBrowserSettingEnabled": false,
+  "PromotionsEnabled": false,
+  "DomainReliabilityAllowed": false,
+  "DnsOverHttpsMode": "off",
+  "BuiltInDnsClientEnabled": false
+}

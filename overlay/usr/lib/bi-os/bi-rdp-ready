@@ -1,0 +1,14 @@
+#!/bin/sh
+# May the remote desktop server start? Only when it is switched on, while the firewall is, which
+# keeps everybody but the local network and Tailscale out, and when this account has a password:
+# without one, anybody in the same network could walk in. In doubt: no.
+# "bi-rdp-ready password" only asks for the second.
+check=/usr/sbin/unix_chkpwd
+[ -x "$check" ] || exit 1
+if [ "${1:-}" != password ]; then
+    grep -qi '^ENABLED=yes' /etc/ufw/ufw.conf 2>/dev/null || exit 1
+    case "$(cat /etc/ufw/bi-rdp 2>/dev/null)" in lan | tailscale) ;; *) exit 1 ;; esac
+fi
+# Try an empty password, the way the login does. It must be refused.
+printf '\0' | "$check" "$(id -un)" nullok >/dev/null 2>&1 && exit 1
+exit 0

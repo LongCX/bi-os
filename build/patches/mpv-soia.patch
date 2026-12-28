@@ -1,0 +1,164 @@
+1. Soia draws into its own Wayland surface, through its library libsoia_utils. For that it
+   needs a few functions of mpv that mpv keeps to itself, and two more ways to draw, which
+   are in that library. From the author of Soia: github.com/FengZeng/mpv, download.sh at tag
+   v0.41.0-r24, the parts for Linux.
+2. From bi-os: on a computer without a working graphics driver, or in a virtual machine,
+   nothing could be played at all. Let OpenGL draw with the processor there. Vulkan is
+   tried first and must still find a real graphics card, so that one is never passed over.
+3. From bi-os: mpv read the clipboard each time a file was opened, for commands that Soia does
+   not have, and the privacy guard had to ask about it. Leave the clipboard alone.
+
+Only the copy of libmpv that Soia uses has this.
+
+--- a/video/out/gpu/context.c
++++ b/video/out/gpu/context.c
+@@ -33,6 +33,20 @@
+ #include "context.h"
+ #include "spirv.h"
+ 
++#if defined(__linux__) && HAVE_WAYLAND
++#if HAVE_VULKAN || (HAVE_GL && HAVE_EGL)
++#include "mpv/client.h"
++#endif
++#if HAVE_GL && HAVE_EGL
++#include "video/out/opengl/context.h"
++#include "video/out/opengl/egl_helpers.h"
++#endif
++#if HAVE_VULKAN
++#include "video/out/vulkan/context.h"
++#include "video/out/vulkan/utils.h"
++#endif
++#endif
++
+ /* OpenGL */
+ extern const struct ra_ctx_fns ra_ctx_glx;
+ extern const struct ra_ctx_fns ra_ctx_x11_egl;
+@@ -75,6 +89,50 @@
+     .uninit         = dummy_uninit,
+ };
+ 
++#if defined(__linux__) && HAVE_WAYLAND
++#if HAVE_GL && HAVE_EGL
++extern const struct ra_ctx_fns ra_ctx_opengl_soia_wayland;
++#endif
++#if HAVE_VULKAN
++extern const struct ra_ctx_fns ra_ctx_vulkan_soia_wayland;
++#endif
++
++#if HAVE_VULKAN || (HAVE_GL && HAVE_EGL)
++typedef void (*SoiaWaylandVkProc)(void);
++MPV_EXPORT SoiaWaylandVkProc mpv_soia_wayland_vk_resolve(const char *name);
++
++SoiaWaylandVkProc mpv_soia_wayland_vk_resolve(const char *name)
++{
++    if (!name)
++        return NULL;
++
++#define RESOLVE(fn) if (strcmp(name, #fn) == 0) return (SoiaWaylandVkProc)fn
++#if HAVE_VULKAN
++    RESOLVE(mpvk_init);
++    RESOLVE(mpvk_uninit);
++    RESOLVE(ra_vk_ctx_init);
++    RESOLVE(ra_vk_ctx_uninit);
++    RESOLVE(ra_vk_ctx_resize);
++    RESOLVE(vkGetInstanceProcAddr);
++#endif
++#if HAVE_GL && HAVE_EGL
++    RESOLVE(mpegl_get_display);
++    RESOLVE(mpegl_create_context_cb);
++    RESOLVE(mpegl_create_window_surface);
++    RESOLVE(mpegl_load_functions);
++    RESOLVE(ra_gl_ctx_init);
++    RESOLVE(ra_gl_ctx_uninit);
++    RESOLVE(ra_gl_ctx_resize);
++    RESOLVE(ta_zalloc_size);
++#endif
++    RESOLVE(vo_wakeup);
++    RESOLVE(ra_add_native_resource);
++#undef RESOLVE
++    return NULL;
++}
++#endif
++#endif
++
+ static const struct ra_ctx_fns *const contexts[] = {
+     &ra_ctx_dummy,
+ // Direct3D contexts:
+@@ -89,6 +147,9 @@
+ #endif
+ #if HAVE_WAYLAND
+     &ra_ctx_vulkan_wayland,
++#if defined(__linux__)
++    &ra_ctx_vulkan_soia_wayland,
++#endif
+ #endif
+ #if HAVE_X11
+     &ra_ctx_vulkan_xlib,
+@@ -99,6 +160,9 @@
+ #endif
+ 
+ // OpenGL contexts:
++#if defined(__linux__) && HAVE_WAYLAND && HAVE_GL && HAVE_EGL
++    &ra_ctx_opengl_soia_wayland,
++#endif
+ #if HAVE_EGL_ANDROID
+     &ra_ctx_android,
+ #endif
+--- a/video/out/gpu_next/context.c
++++ b/video/out/gpu_next/context.c
+@@ -145,7 +145,7 @@
+         struct GL *gl = ra_gl_get(ctx->ra_ctx->ra);
+         struct pl_opengl_params params = *pl_opengl_params(
+             .debug = ctx_opts->debug,
+-            .allow_software = ctx_opts->allow_sw,
++            .allow_software = true,
+             .get_proc_addr_ex = (void *) gl->get_fn,
+             .proc_ctx = gl->fn_ctx,
+         );
+--- a/video/out/opengl/egl_helpers.c
++++ b/video/out/opengl/egl_helpers.c
+@@ -320,7 +320,7 @@
+     struct egl_opts *opts = mp_get_config_group(tmp, ctx->global, &egl_conf);
+ 
+     bool r = false;
+-    if (!r && (mode == GLES_NO || mode == GLES_AUTO))
++    if (!cb.gles_only && (mode == GLES_NO || mode == GLES_AUTO))
+         r = create_context(ctx, display, false, cb, opts, out_context, out_config);
+     if (!r && (mode == GLES_YES || mode == GLES_AUTO))
+         r = create_context(ctx, display, true, cb, opts, out_context, out_config);
+--- a/video/out/opengl/egl_helpers.h
++++ b/video/out/opengl/egl_helpers.h
+@@ -20,6 +20,8 @@
+     // be found.
+     int (*refine_config)(void *user_data, EGLConfig *configs, int num_configs);
+     void *user_data;
++    // Skip desktop OpenGL on a retry while respecting --opengl-es=no.
++    bool gles_only;
+ };
+ 
+ bool mpegl_create_context_cb(struct ra_ctx *ctx, EGLDisplay display,
+--- a/video/out/vulkan/context.c
++++ b/video/out/vulkan/context.c
+@@ -406,7 +406,7 @@
+     p->opts = mp_get_config_group(p, ctx->global, &vulkan_conf);
+ 
+     vk->vulkan = mppl_create_vulkan(p->opts, vk->vkinst, vk->pllog, vk->surface,
+-                                    ctx->opts.allow_sw);
++                                    false);
+     if (!vk->vulkan)
+         goto error;
+ 
+--- a/player/clipboard/clipboard.c
++++ b/player/clipboard/clipboard.c
+@@ -82,11 +82,6 @@
+     },
+     .defaults = &(const struct clipboard_opts) {
+         .backends = (struct m_obj_settings[]) {
+-            {.name = "win32", .enabled = true},
+-            {.name = "mac", .enabled = true},
+-            {.name = "wayland", .enabled = true},
+-            {.name = "x11", .enabled = true},
+-            {.name = "vo", .enabled = true},
+             {0}
+         }
+     },

@@ -1,0 +1,8 @@
+/* The colours of its text come from installer-legend.so, see bi-install. */
+PartitionLabelsView {
+    font-weight: 600;
+}
+/* How the computer starts and which kind of partition table the disk has: the installer always writes that in dark grey. */
+BootInfoWidget QLabel, DeviceInfoWidget QLabel {
+    color: palette(window-text);
+}

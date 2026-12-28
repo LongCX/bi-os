@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Privacy
+Exec=bi-privacy
+Icon=preferences-security
+NoDisplay=true
+X-KDE-autostart-phase=1

@@ -1,0 +1,4 @@
+# Running from the stick: the stick itself is not a drive to open. It came up again, together with
+# Plasma's list of devices, whenever its partitions were read anew. Not on an installed system,
+# where somebody may plug in such a stick to look at it: see after_install.sh.
+SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="BI_OS", ENV{UDISKS_IGNORE}="1"

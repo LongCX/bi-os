@@ -1,0 +1,28 @@
+bi-os
+Copyright 2026 LongCX
+
+The build recipe and the programs of bi-os are licensed under the Apache License 2.0
+(see LICENSE), with these exceptions:
+
+- A file that names another license in an SPDX header keeps that license. This covers
+  the camera and microphone guard in src/bi_privacy/native (GPL-2.0-only), the KWin
+  clipboard plugin src/bi_clipboard/guard.cpp (GPL-2.0-or-later) and the KDE header
+  src/bi_clipboard/abstract_data_source.h (LGPL).
+- A patch in build/patches is licensed like the project that it changes.
+
+The software that the build downloads and puts into an image comes under its own terms. In
+particular:
+
+- lamco-rdp-server, which bi-os patches, is under the Business Source License 1.1, which is
+  not an open source license and limits free production use:
+  https://github.com/lamco-admin/lamco-rdp-server/blob/main/LICENSE
+- The firewall's lookup lists use DuckDuckGo Tracker Radar (Copyright Duck Duck Go, Inc.),
+  CC BY-NC-SA 4.0, https://creativecommons.org/licenses/by-nc-sa/4.0/, and data from Tranco,
+  Universite Toulouse Capitole, iptoasn and the Public Suffix List.
+
+Do not redistribute a built image: it holds Microsoft core fonts, a modified
+lamco-rdp-server, Soia with the binary-only libsoia_utils next to GPL code, and Ubuntu
+branding. bi-os is therefore published as a recipe.
+
+Ubuntu is a trademark of Canonical Ltd. bi-os is not affiliated with or endorsed by
+Canonical or by the makers of any other software named here.

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Tailscale
+Comment=Private network between your own devices (installed at the first click)
+Exec=bi-get tailscale
+Icon=bi-app-tailscale
+Categories=Network;
+Keywords=vpn;wireguard;mesh;remote;tailnet;

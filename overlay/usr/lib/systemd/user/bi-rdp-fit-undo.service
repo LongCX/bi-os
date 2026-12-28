@@ -1,0 +1,15 @@
+# KWin remembers the size of the screen. When the power goes while somebody is connected,
+# the next desktop would come up in the size of that device, on a monitor that may not show it.
+[Unit]
+Description=Give the screen its own size back after remote desktop was cut off
+After=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+ConditionPathExists=%S/bi-rdp/screen.json
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/bi-os/bi-rdp-fit undo
+TimeoutStartSec=30
+
+[Install]
+WantedBy=graphical-session.target

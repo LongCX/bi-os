@@ -1,0 +1,31 @@
+# The questions of the firewall and of the privacy guard block by themselves after a while. A window
+# that opens at the wrong moment, or a film on the full screen, must not cover them.
+# The window with the settings of the remote desktop server does not say which program it is.
+[General]
+count=3
+rules=firewall,privacy,lamco
+
+[firewall]
+Description=Questions of the firewall stay in front
+wmclass=opensnitch_ui
+wmclassmatch=1
+title=Outgoing connection
+titlematch=1
+layer=critical-notification
+layerrule=2
+
+[privacy]
+Description=Questions about clipboard, camera and microphone stay in front
+wmclass=bi-privacy
+wmclassmatch=1
+title=Privacy
+titlematch=1
+layer=critical-notification
+layerrule=2
+
+[lamco]
+Description=Icon of the remote desktop settings
+wmclass=lamco-rdp-server-gui
+wmclassmatch=1
+desktopfile=io.lamco.rdp-server
+desktopfilerule=2

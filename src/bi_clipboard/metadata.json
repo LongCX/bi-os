@@ -1,0 +1,8 @@
+{
+    "KPlugin": {
+        "Description": "Asks before an app reads what was copied, and forgets it after a while",
+        "EnabledByDefault": true,
+        "License": "GPL-2.0-or-later",
+        "Name": "bi-os clipboard guard"
+    }
+}

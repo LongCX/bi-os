@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install bi-os
+Comment=Install bi-os on this computer's disk
+Exec=bi-install
+Terminal=false
+Icon=calamares
+Categories=System;
+Keywords=installer;setup;disk;

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Remote desktop
+GenericName=RDP
+Comment=Use this desktop from another computer, and choose who may
+Exec=bi-rdp
+Icon=krfb
+Categories=Network;RemoteAccess;System;
+Keywords=rdp;remote;screen;share;tailscale;

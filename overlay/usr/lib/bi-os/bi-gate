@@ -1,0 +1,45 @@
+#!/bin/bash
+# Keeps the user's programs off the network while the outbound firewall is not there to ask.
+#
+# OpenSnitch takes its rules away when it is told to stop, and has none before it has
+# started. This table is closed before the network comes up, opened once OpenSnitch's own
+# rule is in place, and closed again when it stops. If OpenSnitch crashes, its rule stays
+# and nothing gets past it either.
+set -euo pipefail
+
+case ${1:-} in
+    close)
+        nft -f - <<'END'
+table inet bi_gate
+flush table inet bi_gate
+table inet bi_gate {
+    chain out {
+        type filter hook output priority 10; policy accept;
+        oifname "lo" accept
+        ct state established,related accept
+        meta skuid < 1000 accept
+        # Of the rest, all of TCP: some of it (MPTCP) does not show whose it is.
+        meta l4proto tcp counter drop
+        meta skuid >= 1000 counter drop
+    }
+}
+END
+        ;;
+    open)
+        for _ in $(seq 200); do
+            # One rule for TCP, one for everything else.
+            rules=$(nft list ruleset)
+            if grep -Eq 'tcp flags .*queue' <<<"$rules" && grep -Eq 'ct state .*queue' <<<"$rules"; then
+                nft destroy table inet bi_gate
+                exit 0
+            fi
+            sleep .5
+        done
+        echo "OpenSnitch has not put its rule in place: nothing gets out" >&2
+        exit 1
+        ;;
+    *)
+        echo "usage: bi-gate open|close" >&2
+        exit 2
+        ;;
+esac

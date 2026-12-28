@@ -1,0 +1,20 @@
+[Unit]
+Description=Update the lists of the firewall
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/bi-os/bi-firewall-update
+Nice=19
+IOSchedulingClass=idle
+MemoryMax=1500M
+# It reads files from the internet: let it touch nothing but its own folders.
+ProtectSystem=strict
+ReadWritePaths=/var/lib/bi-firewall /run
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service

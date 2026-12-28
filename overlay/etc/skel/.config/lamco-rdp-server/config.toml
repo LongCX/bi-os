@@ -1,0 +1,32 @@
+# Everything that is not here is as lamco-rdp-server has it. Its window: bi-rdp, then
+# "Picture, sound and clipboard".
+[server]
+# The desktop is shared once somebody has signed in, and let go a minute after they have left.
+desktop_session = "on-connect"
+release_when_idle = true
+
+[security]
+auth_method = "pam"
+
+[display]
+# bi-rdp-fit sets the size and the scale of the screen, for phones too.
+allow_resize = false
+
+[input]
+# On a phone: scroll with one finger, pinch to zoom. In its other mode, "Mouse pointer", the
+# phone sends a mouse as before.
+enable_touch = true
+
+[egfx]
+# How many pictures may be on their way at most. The server of bi-os sends fewer: it asks the
+# kernel what still waits, and the phone how far it is. Only without that should this be 3,
+# because every picture that waits makes all that follow late.
+max_frames_in_flight = 16
+
+[video]
+target_fps = 60
+
+[performance.adaptive_fps]
+# Slowed down by one client, it stayed slow for the next.
+enabled = false
+max_fps = 60

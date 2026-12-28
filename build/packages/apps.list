@@ -1,0 +1,5 @@
+# Syncthing, Claude Code and others are only fetched when the user clicks their icon:
+# see overlay/usr/share/bi-os/apps.toml
+brave-browser onlyoffice-desktopeditors btop
+liblua5.2-0 libva-wayland2 libwebkit2gtk-4.1-0 # Soia, build/stages/33-soia.sh
+python3-pyqt6.qsci python3-pyqt6.qtsvg python3-chardet # Note##, build/stages/34-notesharp.sh

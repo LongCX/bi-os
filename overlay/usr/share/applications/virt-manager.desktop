@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Virtual machines
+Comment=KVM and Virtual Machine Manager. Click to install
+Exec=bi-get kvm
+Icon=bi-app-kvm
+Categories=System;
+Keywords=kvm;qemu;libvirt;vm;

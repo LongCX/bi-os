@@ -1,0 +1,8 @@
+/out/
+/.superpowers/
+__pycache__/
+.pytest_cache/
+/fonts/*
+!/fonts/README.md
+/account.conf
+/packages/*.deb

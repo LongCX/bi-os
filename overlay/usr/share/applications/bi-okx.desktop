@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=OKX Wallet
+Comment=Install, check and open OKX Wallet in a window of its own
+Exec=bi-okx
+Icon=bi-app-okx
+Categories=Office;Finance;
+Keywords=crypto;bitcoin;web3;
+StartupWMClass=okx-wallet
+Actions=remove;
+
+[Desktop Action remove]
+Name=Remove OKX Wallet
+Exec=bi-okx remove

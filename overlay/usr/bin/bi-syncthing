@@ -1,0 +1,16 @@
+#!/bin/sh
+# Syncthing runs only between "start" and "stop" (or logout).
+set -eu
+case "${1:-}" in
+    start)
+        systemctl --user start syncthing.service
+        for _ in $(seq 40); do
+            curl -s -o /dev/null http://127.0.0.1:8384/ && break
+            sleep 0.5
+        done
+        xdg-open http://127.0.0.1:8384/ ;;
+    stop)
+        systemctl --user stop syncthing.service
+        kdialog --title Syncthing --passivepopup 'Syncthing has stopped.' 5 ;;
+    *) echo 'usage: bi-syncthing start|stop' >&2; exit 2 ;;
+esac

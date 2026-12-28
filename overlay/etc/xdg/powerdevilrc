@@ -1,0 +1,10 @@
+# The computer never goes to sleep by itself: remote desktop, downloads and backups go on. The
+# screen still goes dark: after 10 minutes, or 5 on a battery. Closing the lid still means sleep.
+[AC][SuspendAndShutdown]
+AutoSuspendAction=0
+
+[Battery][SuspendAndShutdown]
+AutoSuspendAction=0
+
+[LowBattery][SuspendAndShutdown]
+AutoSuspendAction=0

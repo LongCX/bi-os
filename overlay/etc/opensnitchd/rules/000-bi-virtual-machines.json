@@ -1,0 +1,18 @@
+{
+  "created": "2026-12-22T00:00:00Z",
+  "updated": "2026-12-22T00:00:00Z",
+  "name": "000-bi-virtual-machines",
+  "description": "Addresses and names for virtual machines",
+  "action": "allow",
+  "duration": "always",
+  "operator": {
+    "operand": "process.path",
+    "data": "/usr/sbin/dnsmasq",
+    "type": "simple",
+    "list": [],
+    "sensitive": false
+  },
+  "enabled": true,
+  "precedence": false,
+  "nolog": false
+}

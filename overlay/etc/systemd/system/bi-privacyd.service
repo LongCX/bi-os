@@ -1,0 +1,18 @@
+[Unit]
+Description=Ask before an app uses the camera or the microphone
+Before=display-manager.service
+
+[Service]
+Type=notify
+ExecStart=/usr/lib/bi-os/bi-privacyd
+Restart=always
+RestartSec=1
+CapabilityBoundingSet=CAP_BPF CAP_PERFMON CAP_SYS_ADMIN CAP_SYS_RESOURCE CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+ProtectHome=read-only
+ProtectSystem=full
+RestrictAddressFamilies=AF_UNIX
+PrivateNetwork=yes
+
+[Install]
+WantedBy=multi-user.target

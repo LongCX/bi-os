@@ -1,0 +1,6 @@
+[Behavior]
+ActiveByDefault=True
+
+# It would keep a second history of everything that was copied.
+[Behavior/DisabledAddons]
+0=clipboard

@@ -1,0 +1,91 @@
+[Tiếng Việt](../development.md) · **English**
+
+# Development
+
+## Layout
+
+| Folder | Contents |
+|---|---|
+| `build.sh`, `build/` | Build stages, package lists, software repositories, patches |
+| `overlay/` | Configuration files copied into the system as they are |
+| `src/` | The programs of bi-os (`bi-vault`, `bi-outbound`, `bi-get`…) |
+| `packages/`, `fonts/` | A `.deb` package of your own and fonts that you add to the image |
+| `tests/` | Tests |
+
+## Building the image
+
+The packages to install and the basic commands are in the [README](../../README.en.md#1-build-the-image).
+
+| Command | Result |
+|---|---|
+| `sudo ./build.sh` | A full build with the latest updates |
+| `sudo BI_REUSE_BASE=1 ./build.sh` | Reuses the packages of the last build; for development |
+| `sudo ./build.sh rootfs` | Builds only the system in `out/rootfs` |
+| `sudo ./build.sh iso` | Only packs `out/rootfs` into the ISO |
+
+| `BI_KERNEL` | Kernel |
+|---|---|
+| `hwe73` (default) | Signed 7.3, from Ubuntu 26.10 |
+| `lts` | The kernel Ubuntu 26.04 shipped with |
+| `mainline` | The newest one from kernel.org; Secure Boot must be off |
+
+WSL2 gives Linux only half of the computer's memory by default. With 16 GB or less you may need to raise `memory` in
+`.wslconfig`.
+
+### Building with Docker
+
+```
+docker build -t bi-os-build build/
+docker run --rm --privileged -v "$PWD":/src -v bi-os-out:/out \
+    -e BI_OUT=/out -e BI_ISO=/src/bi-os.iso bi-os-build
+```
+
+The result is `bi-os.iso` in the repository folder.
+
+## Changing things
+
+| To change | Edit |
+|---|---|
+| Preinstalled packages | `build/packages/*.list` |
+| Install-on-click apps | `overlay/usr/share/bi-os/apps.toml` |
+| What the vault keeps | `overlay/usr/share/bi-os/vault-items.toml` |
+| Sites the firewall trusts or does not | `trusted`, `not_trusted` in `build/firewall-own.json` |
+| The account of the session in memory | `./account.sh`, see the [user guide](user-guide.md#account-for-the-session-in-memory). `BI_ACCOUNT=0` builds without it |
+| Windows fonts | [fonts/README.md](../../fonts/README.md) |
+| Wine GUI release | [packages/README.md](../../packages/README.md) |
+| Note## version | `build/stages/34-notesharp.sh` |
+
+### Packages held at their version
+
+`build/repos/held` lists the packages that an installation on a disk does not upgrade. `build/repos/patched` pins the
+versions of KWin and OpenSnitch that bi-os patches; when Ubuntu already has a newer one, `build.sh` still takes exactly
+that version from [snapshot.ubuntu.com](https://snapshot.ubuntu.com) and says so at the end.
+
+To move to a new version: edit `build/repos/patched`, change `DATED` in `build/lib.sh`, and adapt the patches in
+`build/patches/`.
+
+The remote desktop server is rebuilt from the source of exactly version 1.4.6 (`build/stages/38-lamco.sh`). Its maker's
+repository keeps only the newest release, so when there is another one the image gets the unpatched release and
+`build.sh` says so at the end. `build/patches/lamco.patch` then needs to be adapted.
+
+## Tests
+
+| Command | What it covers |
+|---|---|
+| `python3 -m pytest` | Unit tests; no root needed |
+| `sudo python3 -m pytest tests/image` | Contents of the system and ISO just built |
+| `sudo python3 -m pytest tests/vm` | Boots the ISO in QEMU |
+| `sudo tests/run-all.sh` | Installs what is needed, builds the ISO and runs everything except the two groups below |
+| `sudo tests/run-all.sh install` | Installs to a virtual disk; takes longest |
+| `sudo tests/run-all.sh windows` | Windows apps at the firewall; fetches Wine |
+
+The virtual machine tests need 16 GB of memory and should have KVM (`/dev/kvm`; under WSL2 this needs Windows 11).
+`run-all.sh` writes to `out/test-results/`: `summary.txt` is the overview, `reasons.txt` says why tests failed.
+
+## Releases
+
+1. Change the version in the file `VERSION`.
+2. Merge into `main`.
+
+GitHub Actions sets the tag, such as `v1.0.0`, and publishes no ISO file. If the version did not change there is no new
+tag; an existing tag is never moved.

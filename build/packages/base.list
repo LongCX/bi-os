@@ -1,0 +1,18 @@
+# Boot and live session
+casper initramfs-tools shim-signed grub-efi-amd64-signed grub-efi-amd64-bin grub-common
+intel-microcode amd64-microcode mokutil efibootmgr
+plymouth plymouth-label plymouth-theme-spinner
+# Core system
+systemd-sysv systemd-resolved systemd-timesyncd systemd-oomd libpam-systemd libnss-myhostname
+dbus dbus-user-session polkitd pkexec udev kmod sudo locales tzdata console-setup keyboard-configuration
+ubuntu-keyring ca-certificates apt-utils unattended-upgrades
+# Every Ubuntu has these, but the build starts from less: signing in on a text console, "logger",
+# and log files that do not grow for ever on a disk
+login bsdutils logrotate
+openssh-client less nano vim-tiny bash-completion man-db file curl wget gnupg git unzip zip 7zip xz-utils zstd rsync
+procps psmisc lsof htop usbutils pciutils iproute2 iputils-ping netbase bind9-host
+# Disks
+cryptsetup cryptsetup-initramfs gdisk parted fdisk e2fsprogs dosfstools exfatprogs ntfs-3g btrfs-progs xfsprogs udisks2 squashfs-tools xorriso
+# Hardware
+thermald bluez upower power-profiles-daemon wpasupplicant iw rfkill wireless-regdb alsa-ucm-conf firmware-sof-signed
+python3

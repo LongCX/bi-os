@@ -1,0 +1,105 @@
+# What the vault can keep between sessions. "default" applies until the user
+# chooses otherwise with bi-vault. "presets" are files shipped with bi-os that
+# follow image updates unless the user has edited or deleted them. "reload" is run
+# when an item is switched on or cleared in a running session.
+
+[[item]]
+id = "network"
+label = "Wi-Fi passwords, WireGuard tunnels and the choice of DNS"
+default = true
+# On Ubuntu, NetworkManager saves connections as netplan files.
+paths = ["/etc/NetworkManager/system-connections", "/etc/netplan", "/etc/wireguard", "/etc/systemd/resolved.conf.d"]
+presets = ["10-bi-os.conf"]
+reload = ["netplan generate", "nmcli connection reload", "systemctl restart systemd-resolved.service"]
+
+[[item]]
+id = "firewall"
+label = "Firewall rules, mode and lists"
+default = true
+paths = ["/etc/ufw", "/etc/opensnitchd/rules", "~/.config/opensnitch", "/var/lib/bi-firewall"]
+presets = ["000-bi-*.json", "before*.rules", "after*.rules", "before.init", "after.init", "ufw.conf", "sysctl.conf"]
+reload = ["ufw reload", "systemctl restart opensnitch.service"]
+
+[[item]]
+id = "privacy"
+label = "Which apps may use the clipboard, camera and microphone"
+default = true
+paths = ["~/.config/bi-privacy"]  # a folder, like all of them: single files cannot be kept
+
+[[item]]
+id = "remote"
+label = "Remote desktop settings and its certificate"
+default = true
+paths = ["~/.config/lamco-rdp-server"]
+
+[[item]]
+id = "syncthing"
+label = "Syncthing identity and the Sync folder"
+default = true
+paths = ["~/.local/state/syncthing", "~/Sync"]
+
+[[item]]
+id = "saved"
+label = "The Saved folder"
+default = true
+paths = ["~/Saved"]
+
+[[item]]
+id = "claude"
+label = "Claude Code sign-in, settings and history"
+default = true
+paths = ["~/.claude"]
+
+[[item]]
+id = "apps"
+label = "Installers of the apps you added"
+default = true
+paths = ["/var/lib/bi-apps"]
+
+[[item]]
+id = "vscode"
+label = "Visual Studio Code settings and extensions"
+default = true
+paths = ["~/.config/Code", "~/.vscode"]
+
+[[item]]
+id = "fluxdown"
+label = "FluxDown settings and list of downloads"
+default = true
+paths = ["~/.local/share/fluxdown"]
+
+[[item]]
+id = "tailscale"
+label = "This computer's place in your Tailscale network"
+default = true
+paths = ["/var/lib/tailscale"]
+
+[[item]]
+id = "docker"
+label = "Docker images, containers and volumes"
+default = false
+paths = ["/var/lib/docker", "/var/lib/containerd"]
+
+[[item]]
+id = "machines"
+label = "Virtual machines and their disks"
+default = false
+paths = ["/var/lib/libvirt", "/etc/libvirt"]
+
+[[item]]
+id = "browser"
+label = "Browser profile: cookies, history, bookmarks"
+default = false
+paths = ["~/.config/BraveSoftware", "~/.config/google-chrome"]
+
+[[item]]
+id = "ngosen"
+label = "Words that Ngó Sen learns while you type"
+default = false
+paths = ["~/.local/share/ngosen"]
+
+[[item]]
+id = "okx"
+label = "OKX Wallet"
+default = false
+paths = ["~/.local/share/okx-wallet"]

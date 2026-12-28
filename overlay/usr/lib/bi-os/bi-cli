@@ -1,0 +1,25 @@
+#!/usr/bin/python3 -IS
+"""bi-cli TOOL ARGUMENTS: run a newer tool in place of an old one. See /usr/share/bi-os/cli.bash"""
+import os
+import sys
+
+sys.path.insert(0, "/usr/lib/bi-os")
+from bi_cli import translate  # noqa: E402
+
+PAGES = "/usr/share/bi-os/tldr/tldr-pages/pages.en"
+
+
+def page(name: str) -> bool:
+    return any(os.path.exists(f"{PAGES}/{part}/{name}.md") for part in ("linux", "common"))
+
+
+tool, args = sys.argv[1], sys.argv[2:]
+command = translate.man(args, page) if tool == "man" else getattr(translate, tool)(args)
+if command:
+    try:
+        if tool == "man":
+            print(f"\033[2mIn short. The full manual: \\man {args[0]}\033[0m", flush=True)
+        os.execvp(command[0], command)
+    except FileNotFoundError:
+        pass
+os.execv(f"/usr/bin/{tool}", [tool, *args])

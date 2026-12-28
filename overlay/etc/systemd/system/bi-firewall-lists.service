@@ -1,0 +1,12 @@
+[Unit]
+Description=Choose the newest lists for the firewall
+DefaultDependencies=no
+After=bi-vault.service local-fs.target
+Before=opensnitch.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/bi-os/bi-firewall-update select
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,6 @@
+# Permissions that OKX Wallet 4.29.0 had when it was looked at on 2026-12-22.
+# bi-okx asks before it installs a version that wants anything else.
+permissions = [
+    "activeTab", "alarms", "contextMenus", "gcm", "http://*/*", "https://*/*", "identity", "management",
+    "notifications", "offscreen", "scripting", "sidePanel", "storage", "system.cpu", "unlimitedStorage",
+]

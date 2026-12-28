@@ -1,0 +1,5 @@
+// Put back what an update of a program takes away: see that file.
+DPkg::Post-Invoke { "[ ! -x /usr/lib/bi-os/after-update ] || /usr/lib/bi-os/after-update"; };
+// Where bi-os has changed a program's settings in /etc, an update keeps them, and does not stop to ask.
+DPkg::Options:: "--force-confdef";
+DPkg::Options:: "--force-confold";

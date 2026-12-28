@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=FluxDown
+Comment=Download manager. Click to install
+Exec=bi-get fluxdown
+Icon=bi-app-fluxdown
+Categories=Network;FileTransfer;

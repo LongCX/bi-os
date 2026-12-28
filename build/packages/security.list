@@ -1,0 +1,4 @@
+network-manager wireguard-tools nftables ufw plasma-firewall
+lamco-rdp-server libopenh264-8
+opensnitch opensnitch-ebpf-modules python3-opensnitch-ui libqt5svg5
+apparmor apparmor-profiles

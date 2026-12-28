@@ -1,0 +1,7 @@
+#!/usr/bin/python3 -I
+import sys
+
+sys.path.insert(0, "/usr/lib/bi-os")
+from bi_firewall.mode import main_root  # noqa: E402
+
+sys.exit(main_root())

@@ -1,0 +1,17 @@
+#!/bin/sh
+# Runs after every change of the installed packages (see /etc/apt/apt.conf.d/90bi-os), and
+# once while bi-os is built. ONLYOFFICE is not held back like KWin, as it opens files from
+# strangers and needs its corrections. So put back what an update of it takes away:
+# no spell checking until the user switches it on, in File > Advanced Settings.
+office=/opt/onlyoffice/desktopeditors
+for editor in documenteditor:de presentationeditor:pe; do
+    page=$office/editors/web-apps/apps/${editor%:*}/main/index.html
+    key="\"${editor#*:}-settings-spellcheck\""
+    [ -f "$page" ] || continue
+    grep -q "localStorage.setItem($key" "$page" && continue
+    sed -i "0,/<head>/s||<head><script>if (localStorage.getItem($key) === null) localStorage.setItem($key, \"0\");</script>|" "$page"
+    grep -q "localStorage.setItem($key" "$page" || echo "bi-os: ONLYOFFICE changed its pages, its spell checking is on again" >&2
+done
+[ ! -d "$office/dictionaries" ] ||
+    find "$office/dictionaries" -mindepth 1 -maxdepth 1 -type d ! -name en_US ! -name en_GB ! -name vi_VN -exec rm -r {} +
+exit 0

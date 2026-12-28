@@ -1,0 +1,14 @@
+#!/bin/bash
+# The Tailscale icon opens a terminal: signed out it signs in, signed in it shows the network.
+# Only the administrator may change anything: whoever steers Tailscale can open this computer
+# to another network, and OpenSnitch does not ask about what tailscaled itself sends.
+cd ~ || exit
+if ! tailscale status >/dev/null 2>&1; then
+    echo "Signing in to Tailscale. Open the address below in the browser, on this computer or another."
+    echo
+    pkexec tailscale up || echo "Not signed in. To try again: sudo tailscale up"
+    echo
+fi
+tailscale status
+printf '\nThis computer: %s\nRemote desktop reaches it at that address too.\n\n  tailscale status       who is there\n  sudo tailscale down    leave for now\n  sudo tailscale up      come back\n\n' "$(tailscale ip -4 2>/dev/null)"
+exec bash

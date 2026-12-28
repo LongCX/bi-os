@@ -1,0 +1,4 @@
+# The vault is no USB drive that somebody has just plugged in: Plasma opened its list of devices over
+# the window that makes the vault. bi-vault does not need udisks to find it.
+SUBSYSTEM=="block", ENV{ID_PART_ENTRY_NAME}=="bi-vault", ENV{UDISKS_IGNORE}="1"
+SUBSYSTEM=="block", ENV{DM_NAME}=="bi-vault", ENV{UDISKS_IGNORE}="1"

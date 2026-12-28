@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Visual Studio Code
+Comment=Click to install
+Exec=bi-get vscode
+Icon=bi-app-vscode
+Categories=Development;IDE;
+Keywords=vscode;

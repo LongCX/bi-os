@@ -1,0 +1,35 @@
+#!/usr/sbin/nft -f
+# The wall around the AI machine (bi-ai): it gets to the internet and to nothing else, neither
+# to bi-os nor to what shares a network with it.
+#
+# A table of its own, because a refusal here is final. In the firewall's own list, Tailscale and
+# Docker put what they allow in front of everything else. What may pass is in ufw's rules
+# (build/ai-rules.sh). It can be loaded again at any time.
+table inet bi_ai
+flush table inet bi_ai
+table inet bi_ai {
+    chain forward {
+        type filter hook forward priority -10; policy accept;
+        iifname "virbr-ai" jump leaving
+        # Nobody else gets in; answers to the machine itself do.
+        oifname "virbr-ai" ct state new reject
+    }
+    chain leaving {
+        meta nfproto ipv6 reject
+        # Home and company networks, containers, Tailscale and phone companies, neighbours without
+        # a router, groups.
+        ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 224.0.0.0/3 } reject
+    }
+    chain input {
+        type filter hook input priority -10; policy accept;
+        iifname "virbr-ai" jump arriving
+    }
+    chain arriving {
+        # bi-os opens windows in the machine, not the other way round. Libvirt's server gives it
+        # an address and names.
+        ct state established,related accept
+        udp dport 67 accept
+        ip daddr 10.213.77.1 meta l4proto { tcp, udp } th dport 53 accept
+        drop
+    }
+}

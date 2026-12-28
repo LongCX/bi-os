@@ -1,0 +1,35 @@
+[Desktop Entry]
+Type=Application
+Name=AI machine
+GenericName=Claude Code in a machine of its own
+Comment=An Ubuntu apart from your files, where an AI may work by itself. Click to make it, or to open it
+Exec=bi-ai
+Icon=preferences-virtualization-vm
+Categories=Development;
+Keywords=claude;ai;agent;vm;kvm;sandbox;
+Actions=files;reset;keep;stop;remove;
+
+[Desktop Action files]
+Name=Its files
+Icon=folder
+Exec=bi-ai files
+
+[Desktop Action reset]
+Name=Back to the clean state
+Icon=edit-undo
+Exec=bi-ai reset
+
+[Desktop Action keep]
+Name=Keep it as the clean state
+Icon=document-save
+Exec=bi-ai keep
+
+[Desktop Action stop]
+Name=Shut it down
+Icon=system-shutdown
+Exec=bi-ai stop
+
+[Desktop Action remove]
+Name=Remove it
+Icon=edit-delete
+Exec=bi-ai remove

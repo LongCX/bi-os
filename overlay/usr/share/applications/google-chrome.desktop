@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Google Chrome
+Comment=Click to install
+Exec=bi-get chrome
+Icon=bi-app-chrome
+Categories=Network;WebBrowser;

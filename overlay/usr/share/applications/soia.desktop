@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Soia
+Comment=Play video and music
+Exec=soia %U
+Icon=soia
+Categories=AudioVideo;Video;Audio;Player;
+MimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mpeg;video/ogg;video/x-flv;video/x-ms-wmv;video/3gpp;video/mp2t;audio/mpeg;audio/mp4;audio/flac;audio/x-flac;audio/ogg;audio/x-vorbis+ogg;audio/x-opus+ogg;audio/x-wav;audio/vnd.wave;audio/aac;audio/x-ms-wma;audio/x-mpegurl;application/vnd.apple.mpegurl;
+StartupWMClass=soia

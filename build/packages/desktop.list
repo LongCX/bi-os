@@ -1,0 +1,10 @@
+plasma-workspace plasma-desktop plasma-session-wayland kwin-wayland kwin-style-aurorae plasma-nm plasma-pa powerdevil bluedevil kscreen kde-config-sddm
+sddm sddm-theme-breeze qml6-module-org-kde-breeze
+dolphin gwenview qt6-image-formats-plugins foot wl-clipboard bat eza fd-find ripgrep tealdeer zoxide ark kde-spectacle kdialog kio-extras
+breeze-gtk-theme kde-config-gtk-style kde-style-breeze breeze-icon-theme
+libnotify-bin xdg-desktop-portal xdg-desktop-portal-kde xdg-desktop-portal-gtk xdg-user-dirs xdg-utils
+qt6-wayland qtwayland5 xwayland
+rtkit pipewire pipewire-pulse pipewire-alsa wireplumber libspa-0.2-bluetooth
+mesa-vulkan-drivers libgl1-mesa-dri mesa-va-drivers intel-media-va-driver
+fonts-noto-core fonts-noto-cjk fonts-noto-mono fonts-noto-color-emoji fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea fonts-inter fonts-jetbrains-mono
+fcitx5 fcitx5-ngosen kde-config-fcitx5 fcitx5-config-qt fcitx5-frontend-qt6 fcitx5-frontend-qt5 fcitx5-frontend-gtk3 fcitx5-frontend-gtk4

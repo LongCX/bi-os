@@ -1,0 +1,5 @@
+[directories]
+cache_dir = "/usr/share/bi-os/tldr"
+
+[updates]
+auto_update = false

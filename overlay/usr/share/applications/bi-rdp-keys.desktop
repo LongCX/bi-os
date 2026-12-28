@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Remote desktop: typing
+Comment=Not to be opened. KWin takes letters without a key from this program because of the line below
+Exec=/usr/bin/lamco-rdp-server
+NoDisplay=true
+X-KDE-Wayland-Interfaces=org_kde_kwin_fake_input

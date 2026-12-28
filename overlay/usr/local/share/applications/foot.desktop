@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+GenericName=Terminal
+Comment=foot
+Exec=foot
+Icon=foot
+Categories=System;TerminalEmulator;
+Keywords=foot;shell;command;console;
+X-KDE-Shortcuts=Ctrl+Alt+T
+StartupWMClass=foot
+Actions=NewWindow;
+
+[Desktop Action NewWindow]
+Name=New Window
+Exec=foot

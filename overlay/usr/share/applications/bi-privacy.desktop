@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Privacy
+GenericName=Clipboard, camera and microphone
+Comment=See and change which apps may use the clipboard, the camera and the microphone
+Exec=bi-privacy --show
+Icon=preferences-security
+Categories=System;Security;
+Keywords=clipboard;camera;microphone;webcam;permission;privacy;

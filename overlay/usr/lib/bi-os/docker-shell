@@ -1,0 +1,8 @@
+#!/bin/bash
+# The Docker icon opens a terminal in which Docker is ready.
+cd ~ || exit
+docker version --format 'Docker Engine {{.Server.Version}}'
+docker compose version
+docker buildx version
+printf '\nPorts that containers open can be reached from this computer only.\nTry: docker run --rm hello-world\n\n'
+exec bash

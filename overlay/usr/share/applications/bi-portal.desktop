@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Wi-Fi sign-in page
+Comment=Reach the sign-in page of a hotel or café network
+Exec=bi-portal
+Icon=network-wireless
+Categories=Network;
+Keywords=captive;portal;hotspot;hotel;login;

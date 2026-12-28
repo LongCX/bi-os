@@ -1,0 +1,8 @@
+#!/usr/bin/python3 -I
+# OpenSnitch's window with our own question and the three modes. See src/bi_firewall/ui.py.
+import sys
+
+sys.path.insert(0, "/usr/lib/bi-os")
+from bi_firewall.ui import main  # noqa: E402
+
+main()

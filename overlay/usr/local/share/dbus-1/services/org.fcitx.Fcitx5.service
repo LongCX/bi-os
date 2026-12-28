@@ -1,0 +1,5 @@
+# KWin starts the input method, and it only works well when started from there. Without this
+# file an app that asks for it a moment too early would start a second one in the wrong place.
+[D-BUS Service]
+Name=org.fcitx.Fcitx5
+Exec=/usr/bin/false

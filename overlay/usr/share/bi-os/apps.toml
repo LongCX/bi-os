@@ -1,0 +1,130 @@
+# Apps that are only an icon in the menu until the user clicks it. See src/bi_get.
+# Everything from "source" is checked by apt against the key pinned in
+# build/repos/keys.tsv, and build/repos/preferences lets each maker provide nothing
+# but its own packages.
+
+[[app]]
+id = "syncthing"
+name = "Syncthing"
+entry = "bi-syncthing"
+about = "Keeps folders the same on your own computers, without a server in between."
+megabytes = 12
+installed = "/usr/bin/syncthing"
+run = ["bi-syncthing", "start"]
+packages = ["syncthing"]
+source = "deb [arch=amd64 signed-by=/usr/share/keyrings/bi-syncthing.gpg] https://apt.syncthing.net/ syncthing stable-v2"
+
+[[app]]
+id = "claude"
+name = "Claude Code"
+entry = "bi-claude"
+about = "Anthropic's coding assistant for the terminal."
+megabytes = 165
+installed = "/usr/bin/claude"
+run = ["foot", "--app-id=bi-claude", "--title=Claude Code", "claude"]
+packages = ["claude-code"]
+source = "deb [arch=amd64 signed-by=/usr/share/keyrings/bi-claude.gpg] https://downloads.claude.ai/claude-code/apt/stable stable main"
+
+[[app]]
+id = "chrome"
+name = "Google Chrome"
+entry = "google-chrome"
+about = "Google's own browser, for sites that do not work in Brave."
+note = "It does not protect your privacy the way Brave does: no uBlock Origin, no fingerprint protection, and WebRTC is on."
+megabytes = 145
+installed = "/usr/bin/google-chrome"
+run = ["google-chrome"]
+packages = ["google-chrome-stable"]
+source = "deb [arch=amd64 signed-by=/usr/share/keyrings/bi-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main"
+
+[[app]]
+id = "vscode"
+name = "Visual Studio Code"
+entry = "com.microsoft.VSCode"
+about = "Microsoft's code editor."
+note = "Extensions you add to it can read your files and use the network without the firewall asking."
+megabytes = 252
+installed = "/usr/bin/code"
+run = ["code"]
+packages = ["code"]
+source = "deb [arch=amd64 signed-by=/usr/share/keyrings/bi-vscode.gpg] https://packages.microsoft.com/repos/code stable main"
+
+[[app]]
+id = "docker"
+name = "Docker"
+entry = "bi-docker"
+about = "Docker Engine with Compose and Buildx, for the terminal."
+note = """Good to know:
+  - Programs in containers use the network without the firewall asking.
+  - Ports that containers open are for this computer only, unless you name an address: -p 0.0.0.0:8080:80
+  - Any program you run can become administrator through Docker, without your password."""
+megabytes = 80
+installed = "/usr/bin/docker"
+run = ["foot", "--app-id=bi-docker", "--title=Docker", "/usr/lib/bi-os/docker-shell"]
+packages = ["docker-ce", "docker-ce-cli", "containerd.io", "docker-buildx-plugin", "docker-compose-plugin"]
+source = "deb [arch=amd64 signed-by=/usr/share/keyrings/bi-docker.gpg] https://download.docker.com/linux/ubuntu resolute stable"
+groups = ["docker"]
+sockets = ["/run/docker.sock"]
+ram_folders = ["/var/lib/docker", "/var/lib/containerd"]
+# Start with the first docker command instead of with the computer.
+after = [["systemctl", "disable", "docker.service", "containerd.service"]]
+
+[[app]]
+id = "kvm"
+name = "Virtual machines"
+entry = "virt-manager"
+about = "KVM, libvirt and Virtual Machine Manager: run other systems in a window."
+note = """Good to know:
+  - Virtual machines use the network without the firewall asking, your home network and Tailscale too.
+  - Any program you run can become administrator through this, without your password.
+  - Their disks are kept in memory too when bi-os runs in memory."""
+megabytes = 110
+installed = "/usr/bin/virt-manager"
+run = ["virt-manager"]
+packages = [
+    "virt-manager", "gir1.2-spiceclientgtk-3.0", "libvirt-daemon-system", "libvirt-daemon-config-network", "libvirt-clients",
+    "qemu-system-x86", "qemu-system-modules-spice", "qemu-utils", "ovmf", "swtpm-tools",
+]
+ubuntu = true
+groups = ["libvirt", "kvm"]
+sockets = ["/run/libvirt/libvirt-sock", "/run/libvirt/libvirt-sock-ro"]
+# The firewall would otherwise refuse the machines an address, names and the internet.
+after = [
+    ["ufw", "allow", "in", "on", "virbr0", "to", "any", "port", "67", "proto", "udp"],
+    ["ufw", "allow", "in", "on", "virbr0", "to", "any", "port", "53"],
+    ["ufw", "route", "allow", "in", "on", "virbr0"],
+]
+
+[[app]]
+id = "tailscale"
+name = "Tailscale"
+entry = "bi-tailscale"
+about = "A private network between your own devices, wherever they are. Needs a free account."
+note = """Good to know:
+  - Your other devices in that network can reach every port of this computer, not only remote desktop.
+  - What Tailscale itself sends is not asked about; what your programs send through it is."""
+megabytes = 41
+installed = "/usr/bin/tailscale"
+run = ["foot", "--app-id=bi-tailscale", "--title=Tailscale", "/usr/lib/bi-os/tailscale-shell"]
+packages = ["tailscale"]
+ubuntu = true
+source = "deb [arch=amd64 signed-by=/usr/share/keyrings/bi-tailscale.gpg] https://pkgs.tailscale.com/stable/ubuntu resolute main"
+after = [["systemctl", "enable", "--now", "tailscaled.service"]]
+
+[[app]]
+id = "fluxdown"
+name = "FluxDown"
+entry = "com.fluxdown.app"
+about = "Download manager for files, torrents and video streams, with its extension for Brave and Chrome."
+note = """Good to know:
+  - It comes from the maker's GitHub page. The maker does not sign it, so bi-os can only check that it arrived unchanged.
+  - Its browser extension may read your cookies and the pages you visit. You can switch it off in the browser.
+  - The browser fetches the extension when it opens next. The firewall then asks about google.com and googleusercontent.com: allow both, or it stays away."""
+megabytes = 40
+installed = "/usr/bin/fluxdown-desktop"
+run = ["fluxdown-desktop"]
+packages = ["fluxdown"]
+github = "zerx-lab/FluxDown"
+asset = "-linux-x64.deb"
+extension = "meleenglfggcmcajknpeeeiobnpfmahc"
+ubuntu = true

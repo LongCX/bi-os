@@ -1,0 +1,280 @@
+What bi-os changes in the firewall daemon:
+
+1. When the daemon cannot take a packet within a millisecond, upstream lets it
+   pass, so a program can wait for a busy moment or make one. Refuse the packet
+   instead: TCP sends it again a second later. Give the daemon a little longer
+   first, so that this stays rare.
+2. While no daemon is listening, after a crash for instance, the "bypass" flag
+   lets every packet pass. Without it they are refused until the daemon is back.
+3. A domain in a list covers its subdomains too, so that a list of well-known
+   sites can be used for the normal mode.
+
+4. Loading the programs that watch processes is tried again when it is interrupted;
+   without them the user gets a warning at a slow start.
+5. Packets that the kernel sends by itself are not asked about, as no program can be
+   named: they were refused, or put down to whatever program happened to run. That is
+   the outside of a WireGuard tunnel; what goes through the tunnel is asked about.
+
+6. The kernel part remembers the socket of every thread that is inside connect(), in maps
+   for 300 of them, and forgets to take out those of UDP sockets. After 300 name lookups by
+   new threads they were full, no owner was found any more, and every IPv4 connection of
+   the computer to itself was refused until a restart. Clear out what is left over; and look
+   for an owner in /proc, too, before a connection to a local address is given up.
+
+7. A pattern that begins with "!" holds for whatever does not match the rest of it. The
+   normal mode leaves out scripts and Windows programs that way.
+
+The first two are still like this upstream in 1.8.0.
+
+--- a/daemon/core/ebpf.go
++++ b/daemon/core/ebpf.go
+@@ -2,6 +2,7 @@
+ 
+ import (
+ 	"fmt"
++	"time"
+ 
+ 	"github.com/evilsocket/opensnitch/daemon/log"
+ 	"github.com/iovisor/gobpf/elf"
+@@ -34,15 +35,22 @@
+ 		if !Exists(modulePath) {
+ 			continue
+ 		}
+-		m = elf.NewModule(modulePath)
+-
+-		if m.Load(nil) == nil {
+-			log.Info("[eBPF] module loaded: %s", modulePath)
+-			return m, nil
++		// The kernel gives up on checking a program when a signal comes in between,
++		// which Go sends to itself all the time. On a slow or busy computer that
++		// happens, so try again.
++		var err error
++		for try := 1; try <= 10; try++ {
++			m = elf.NewModule(modulePath)
++			if err = m.Load(nil); err == nil {
++				log.Info("[eBPF] module loaded: %s, try %d", modulePath, try)
++				return m, nil
++			}
++			log.Warning("[eBPF] %s, try %d: %s", module, try, err)
++			time.Sleep(time.Duration(try) * 100 * time.Millisecond)
+ 		}
+ 		moduleError = fmt.Errorf(`
+-unable to load eBPF module (%s). Your kernel version (%s) might not be compatible.
+-If this error persists, change process monitor method to 'proc'`, module, GetKernelVersion())
++unable to load eBPF module (%s): %s. Your kernel version (%s) might not be compatible.
++If this error persists, change process monitor method to 'proc'`, module, err, GetKernelVersion())
+ 	}
+ 
+ 	return m, moduleError
+--- a/daemon/firewall/nftables/rules.go
++++ b/daemon/firewall/nftables/rules.go
+@@ -57,7 +57,6 @@
+ 				},
+ 				&expr.Queue{
+ 					Num:  n.QueueNum,
+-					Flag: expr.QueueFlagBypass,
+ 				},
+ 			},
+ 			// rule key, to allow get it later by key
+@@ -110,9 +109,12 @@
+ 				Xor:            binaryutil.NativeEndian.PutUint32(0),
+ 			},
+ 			&expr.Cmp{Op: expr.CmpOpNeq, Register: 1, Data: []byte{0, 0, 0, 0}},
++			// Only what a program sends. The kernel's own packets have no owner, so this
++			// does not match them: the outside of a WireGuard tunnel, for one.
++			&expr.Meta{Key: expr.MetaKeySKUID, Register: 1},
++			&expr.Cmp{Op: expr.CmpOpGte, Register: 1, Data: []byte{0, 0, 0, 0}},
+ 			&expr.Queue{
+ 				Num:  n.QueueNum,
+-				Flag: expr.QueueFlagBypass,
+ 			},
+ 		},
+ 		// rule key, to allow get it later by key
+@@ -163,7 +165,6 @@
+ 			},
+ 			&expr.Queue{
+ 				Num:  n.QueueNum,
+-				Flag: expr.QueueFlagBypass,
+ 			},
+ 		},
+ 		// rule key, to allow get it later by key
+--- a/daemon/netfilter/queue.go
++++ b/daemon/netfilter/queue.go
+@@ -189,7 +189,7 @@
+ 
+ //export go_callback
+ func go_callback(queueID C.int, data *C.uchar, length C.int, mark C.uint, idx uint32, vc *VerdictContainerC, uid, devIn, devOut uint32) {
+-	(*vc).verdict = C.uint(NF_ACCEPT)
++	(*vc).verdict = C.uint(NF_DROP)
+ 	(*vc).data = nil
+ 	(*vc).mark_set = 0
+ 	(*vc).length = 0
+@@ -240,7 +240,7 @@
+ 			}
+ 		}
+ 
+-	case <-time.After(1 * time.Millisecond):
++	case <-time.After(20 * time.Millisecond):
+ 		fmt.Fprintf(os.Stderr, "Timed out while sending packet to queue channel %d\n", idx)
+ 	}
+ }
+--- a/daemon/procmon/ebpf/ebpf.go
++++ b/daemon/procmon/ebpf/ebpf.go
+@@ -56,6 +56,7 @@
+ 	lock        = sync.RWMutex{}
+ 	mapSize     = uint(12000)
+ 	ebpfMaps    map[string]*ebpfMapsForProto
++	connectMaps []*elf.Map
+ 	modulesPath string
+ 
+ 	//connections which were established at the time when opensnitch started
+@@ -140,6 +141,13 @@
+ 		}
+ 	}
+ 
++	connectMaps = nil
++	for _, name := range []string{"tcpsock", "tcpv6sock", "icmpsock"} {
++		if mp := m.Map(name); mp != nil {
++			connectMaps = append(connectMaps, mp)
++		}
++	}
++
+ 	ctxTasks, cancelTasks = context.WithCancel(context.Background())
+ 	ebpfCache = NewEbpfCache()
+ 	initEventsStreamer()
+@@ -151,6 +159,7 @@
+ 
+ 	go monitorCache()
+ 	go monitorMaps()
++	go monitorConnects()
+ 	go monitorLocalAddresses()
+ 	go monitorAlreadyEstablished()
+ 
+--- a/daemon/procmon/ebpf/find.go
++++ b/daemon/procmon/ebpf/find.go
+@@ -37,7 +37,8 @@
+ 		if proc := getPidFromEbpf(proto, dstPort, dstIP, srcIP, srcPort); proc != nil {
+ 			return proc, true, fmt.Errorf("[ebpf conn] FIXME: found swapping fields, systemd-resolved is that you? set DNS=x.x.x.x to your DNS server in /etc/systemd/resolved.conf to workaround this problem")
+ 		}
+-		return nil, false, fmt.Errorf("[ebpf conn] unknown source IP: %s", srcIP)
++		// Not in the map: let the caller look for the owner in /proc, as for any other address.
++		return nil, false, nil
+ 	}
+ 	//check if it comes from already established TCP
+ 	if proto == "tcp" || proto == "tcp6" {
+--- a/daemon/procmon/ebpf/monitor.go
++++ b/daemon/procmon/ebpf/monitor.go
+@@ -3,10 +3,12 @@
+ import (
+ 	"syscall"
+ 	"time"
++	"unsafe"
+ 
+ 	"github.com/evilsocket/opensnitch/daemon/core"
+ 	"github.com/evilsocket/opensnitch/daemon/log"
+ 	daemonNetlink "github.com/evilsocket/opensnitch/daemon/netlink"
++	elf "github.com/iovisor/gobpf/elf"
+ 	"github.com/vishvananda/netlink"
+ )
+ 
+@@ -32,6 +34,56 @@
+ Exit:
+ }
+ 
++// monitorConnects throws out what connect() has left behind.
++//
++// While a thread is inside connect(), the kernel part keeps its socket in one of three small maps.
++// For UDP sockets it forgets to take it out again. Every thread that looks up a name leaves an
++// entry that way, and once 300 are there, nothing can be added: the owner of a new connection is
++// not found any more. A connect() takes microseconds, so what is there twice in a row is left over.
++func monitorConnects() {
++	before := make([]map[uint64]uint64, len(connectMaps))
++	for {
++		select {
++		case <-ctxTasks.Done():
++			return
++		case <-time.After(2 * time.Second):
++			for i, mp := range connectMaps {
++				now := readConnects(mp)
++				for _, thread := range staleConnects(before[i], now) {
++					key := thread
++					m.DeleteElement(mp, unsafe.Pointer(&key))
++					delete(now, thread)
++				}
++				before[i] = now
++			}
++		}
++	}
++}
++
++func readConnects(mp *elf.Map) map[uint64]uint64 {
++	entries := make(map[uint64]uint64)
++	var thread, next, socket uint64
++	for len(entries) < 1000 {
++		ok, err := m.LookupNextElement(mp, unsafe.Pointer(&thread), unsafe.Pointer(&next), unsafe.Pointer(&socket))
++		if !ok || err != nil {
++			break
++		}
++		entries[next] = socket
++		thread = next
++	}
++	return entries
++}
++
++// staleConnects returns the threads that had the same socket in the map the last time.
++func staleConnects(before, now map[uint64]uint64) (stale []uint64) {
++	for thread, socket := range now {
++		if old, found := before[thread]; found && old == socket {
++			stale = append(stale, thread)
++		}
++	}
++	return stale
++}
++
+ func monitorCache() {
+ 	for {
+ 		select {
+--- a/daemon/rule/operator.go
++++ b/daemon/rule/operator.go
+@@ -106,7 +106,8 @@
+ 		if o.Sensitive == false {
+ 			o.Data = strings.ToLower(o.Data)
+ 		}
+-		re, err := regexp.Compile(o.Data)
++		// "!" in front: whatever does not match.
++		re, err := regexp.Compile(strings.TrimPrefix(o.Data, "!"))
+ 		if err != nil {
+ 			return err
+ 		}
+@@ -174,7 +175,7 @@
+ 	if o.Sensitive == false {
+ 		v = strings.ToLower(v.(string))
+ 	}
+-	return o.re.MatchString(v.(string))
++	return o.re.MatchString(v.(string)) != strings.HasPrefix(o.Data, "!")
+ }
+ 
+ func (o *Operator) cmpNetwork(destIP interface{}) bool {
+@@ -197,11 +198,18 @@
+ 	o.RLock()
+ 	defer o.RUnlock()
+ 
+-	if _, found := o.lists[dstHost]; found {
+-		log.Debug("%s: %s, %s", log.Red("domain list match"), dstHost, o.lists[dstHost])
+-		return true
++	// A domain in the list stands for everything below it as well.
++	for {
++		if _, found := o.lists[dstHost]; found {
++			log.Debug("%s: %s, %s", log.Red("domain list match"), dstHost, o.lists[dstHost])
++			return true
++		}
++		dot := strings.IndexByte(dstHost, '.')
++		if dot < 0 {
++			return false
++		}
++		dstHost = dstHost[dot+1:]
+ 	}
+-	return false
+ }
+ 
+ func (o *Operator) ipListCmp(v interface{}) bool {

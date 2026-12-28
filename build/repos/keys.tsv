@@ -1,0 +1,11 @@
+# name	fingerprint(s) of every primary key in the file	url
+ngosen	6D4A2075F9853BE8F6B6FE7E75501858158B36CD	https://ngosen.github.io/ngosen/apt/ngosen.gpg
+brave	DBF1A116C220B8C7164F98230686B78420038257,47D32A74E9A9E013A4B4926C68D513D36A73CD96,B2A3DCA350E67256740DF904DE4EC67BE4B0DCA0	https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg
+onlyoffice	E09CA29F6E178040EF22B4098320CA65CB2DE8E5	https://download.onlyoffice.com/GPG-KEY-ONLYOFFICE
+syncthing	FBA2E162F2F44657B38F0309E5665F9BD5970C47	https://syncthing.net/release-key.gpg
+claude	31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE	https://downloads.claude.ai/keys/claude-code.asc
+chrome	EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796	https://dl.google.com/linux/linux_signing_key.pub
+vscode	BC528686B50D79E339D3721CEB3E94ADBE1229CF	https://packages.microsoft.com/keys/microsoft.asc
+docker	9DC858229FC7DD38854AE2D88D81803C0EBFCD88	https://download.docker.com/linux/ubuntu/gpg
+tailscale	2596A99EAAB33821893C0A79458CA832957F5868	https://pkgs.tailscale.com/stable/ubuntu/resolute.noarmor.gpg
+lamco	CA11F781516743D5D9A1A12F17B95B68A50CD3A7	https://apt.lamco.ai/key.gpg

@@ -1,0 +1,31 @@
+{
+  "brave": {
+    "always_show_bookmark_bar_on_ntp": false,
+    "brave_search": {
+      "show-ntp-chat": false,
+      "show-ntp-search": false
+    },
+    "show_side_panel_button": false,
+    "new_tab_page": {
+      "background": {
+        "random": false,
+        "selected_value": "#1F1410",
+        "type": "color"
+      },
+      "show_background_image": true,
+      "show_branded_background_image": false,
+      "show_rewards": false,
+      "show_stats": false,
+      "show_together": false
+    }
+  },
+  "credentials_enable_service": false,
+  "webrtc": {
+    "ip_handling_policy": "disable_non_proxied_udp"
+  },
+  "profile": {
+    "default_content_setting_values": {
+      "httpsUpgrades": 2
+    }
+  }
+}

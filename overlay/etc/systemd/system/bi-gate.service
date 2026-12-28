@@ -1,0 +1,15 @@
+[Unit]
+Description=Nothing gets out before the outbound firewall is up
+DefaultDependencies=no
+After=local-fs.target systemd-modules-load.service
+Before=network-pre.target opensnitch.service shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/bi-os/bi-gate close
+
+[Install]
+WantedBy=multi-user.target

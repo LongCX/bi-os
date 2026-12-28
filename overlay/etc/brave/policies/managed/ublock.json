@@ -1,0 +1,30 @@
+{
+  "3rdparty": {
+    "extensions": {
+      "jcokkipkhhgiakinbnnplhkdbjbgcgpe": {
+        "toOverwrite": {
+          "filterLists": [
+            "user-filters",
+            "ublock-filters",
+            "ublock-badware",
+            "ublock-privacy",
+            "ublock-quick-fixes",
+            "ublock-unbreak",
+            "easylist",
+            "easyprivacy",
+            "adguard-spyware-url",
+            "urlhaus-1",
+            "plowe-0",
+            "VIE-1"
+          ]
+        },
+        "userSettings": [
+          [
+            "suspendUntilListsAreLoaded",
+            "true"
+          ]
+        ]
+      }
+    }
+  }
+}

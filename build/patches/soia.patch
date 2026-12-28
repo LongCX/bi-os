@@ -1,0 +1,64 @@
+What bi-os changes in Soia:
+
+- The remote control is off until it is switched on, but its port was open to the whole
+  network all the same. Open it to this computer only.
+- At every start it asked the network for shares and players, and for televisions to cast to,
+  unasked. The buttons for that are still there.
+- The window is transparent, for the video behind it. For a file with only sound there is none,
+  and one saw through to whatever was behind the window.
+
+diff --git a/src-tauri/src/remote/server.rs b/src-tauri/src/remote/server.rs
+--- a/src-tauri/src/remote/server.rs
++++ b/src-tauri/src/remote/server.rs
+@@ -14,7 +14,7 @@ use std::net::{SocketAddr, TcpListener as StdTcpListener};
+ use std::sync::{Arc, Mutex};
+ use tokio::net::TcpListener;
+ 
+-const DEFAULT_BIND_ADDR: &str = "0.0.0.0:17668";
++const DEFAULT_BIND_ADDR: &str = "127.0.0.1:17668";
+ const BIND_ENV_VAR: &str = "SOIA_REMOTE_CONTROL_ADDR";
+ const TOKEN_ENV_VAR: &str = "SOIA_REMOTE_CONTROL_TOKEN";
+ const MAX_REQUEST_BODY_BYTES: usize = 64 * 1024;
+diff --git a/src/App.vue b/src/App.vue
+--- a/src/App.vue
++++ b/src/App.vue
+@@ -168,9 +168,13 @@ const shouldKeepPlaybackBackgroundOpaque = computed(
+         (isMacOS && isPipEnabled.value) ||
+         (isWindowsPlatform && wallpaperModeEnabled.value),
+ );
++const hasSoundOnly = computed(
++    () => tracks.audioTracks.value.length > 0 && tracks.videoTracks.value.length === 0,
++);
+ const shouldUseTransparentVideoMode = computed(
+     () =>
+         player.state.media.isFileLoaded &&
++        !hasSoundOnly.value &&
+         !shouldKeepPlaybackBackgroundOpaque.value,
+ );
+ const sideNavActivePanel = computed(() =>
+diff --git a/src/composables/useCasting.ts b/src/composables/useCasting.ts
+--- a/src/composables/useCasting.ts
++++ b/src/composables/useCasting.ts
+@@ -133,7 +133,6 @@ const createCastingStore = (client: CastingClient) => {
+             },
+         );
+         void refresh();
+-        void discover(false);
+     };
+ 
+     const release = () => {
+diff --git a/src/composables/useNetworkPanel.ts b/src/composables/useNetworkPanel.ts
+--- a/src/composables/useNetworkPanel.ts
++++ b/src/composables/useNetworkPanel.ts
+@@ -380,11 +380,6 @@ export const useNetworkPanel = (isVisible: () => boolean) => {
+         await loadStoredUiState();
+         hasRestoredUiState = true;
+         saveUiState();
+-        try {
+-            await onDiscoverConnections();
+-        } catch {
+-            // Keep startup non-blocking even when discovery fails.
+-        }
+         if (!selectedConnection.value && connections.value.length > 0) {
+             selectedConnectionId.value = connections.value[0].id;
+         }

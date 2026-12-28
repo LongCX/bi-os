@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Vault
+Comment=Choose what is kept between sessions
+Exec=bi-vault-gui
+Icon=plasmavault
+Categories=System;Security;
+Keywords=persistence;encrypted;password;usb;save;

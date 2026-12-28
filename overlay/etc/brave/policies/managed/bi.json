@@ -1,0 +1,48 @@
+{
+  "BraveRewardsDisabled": true,
+  "BraveWalletDisabled": true,
+  "BraveVPNDisabled": true,
+  "BraveAIChatEnabled": false,
+  "BraveNewsDisabled": true,
+  "BraveTalkDisabled": true,
+  "BraveP3AEnabled": false,
+  "BraveStatsPingEnabled": false,
+  "BraveWebDiscoveryEnabled": false,
+  "MetricsReportingEnabled": false,
+  "UrlKeyedAnonymizedDataCollectionEnabled": false,
+  "SearchSuggestEnabled": false,
+  "BackgroundModeEnabled": false,
+  "DefaultBrowserSettingEnabled": false,
+  "PromotionsEnabled": false,
+  "DnsOverHttpsMode": "off",
+  "BuiltInDnsClientEnabled": false,
+  "BraveLocalAIEnabled": false,
+  "BravePlaylistEnabled": false,
+  "BraveSpeedreaderEnabled": false,
+  "BraveWaybackMachineEnabled": false,
+  "EnableMediaRouter": false,
+  "NetworkPredictionOptions": 2,
+  "DefaultSensorsSetting": 2,
+  "DomainReliabilityAllowed": false,
+  "BraveGlobalPrivacyControlEnabled": true,
+  "BraveReduceLanguageEnabled": true,
+  "BraveTrackingQueryParametersFilteringEnabled": true,
+  "BraveDebouncingEnabled": true,
+  "BraveDeAmpEnabled": true,
+  "TranslateEnabled": false,
+  "PasswordManagerEnabled": false,
+  "PasswordManagerPasskeysEnabled": false,
+  "PasswordSharingEnabled": false,
+  "AutofillAddressEnabled": false,
+  "AutofillCreditCardEnabled": false,
+  "PaymentMethodQueryEnabled": false,
+  "AutofillSettings": [
+    {
+      "url_pattern": "*",
+      "blocked_types": [
+        "all"
+      ]
+    }
+  ],
+  "AutofillGenAiSettings": 2
+}

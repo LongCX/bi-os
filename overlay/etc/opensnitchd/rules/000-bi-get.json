@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-22T00:00:00Z",
+  "updated": "2026-12-22T00:00:00Z",
+  "name": "000-bi-get",
+  "description": "Fetching an app from its GitHub page, or Ubuntu's image for the AI machine",
+  "action": "allow",
+  "duration": "always",
+  "operator": {
+    "operand": "list",
+    "data": "",
+    "type": "list",
+    "sensitive": false,
+    "list": [
+      {
+        "operand": "process.path",
+        "data": "/usr/bin/python3.14",
+        "type": "simple",
+        "sensitive": false,
+        "list": []
+      },
+      {
+        "operand": "user.id",
+        "data": "0",
+        "type": "simple",
+        "sensitive": false,
+        "list": []
+      },
+      {
+        "operand": "dest.host",
+        "data": "^((api\\.)?github\\.com|[a-z-]+\\.githubusercontent\\.com|cloud-images\\.ubuntu\\.com)$",
+        "type": "regexp",
+        "sensitive": false,
+        "list": []
+      }
+    ]
+  },
+  "enabled": true,
+  "precedence": false,
+  "nolog": false
+}

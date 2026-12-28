@@ -1,0 +1,18 @@
+What bi-os corrects in IronRDP, the library that lamco-rdp-server speaks RDP with
+(build/stages/38-lamco.sh).
+
+The server no longer offers to take the pointer's movements in steps ("MOUSE_RELATIVE"). An app on
+a phone counts parts of a point, stops its own arrow at its own edges, and says whole points: with
+steps the two pointers drift apart, further with every minute. Without the offer an app says where
+the pointer is, so they cannot (MS-RDPBCGR 2.2.7.1.6: steps are only for who is offered them).
+
+--- a/crates/ironrdp-server/src/capabilities.rs
++++ b/crates/ironrdp-server/src/capabilities.rs
+@@ -81,7 +81,6 @@
+ fn input_capabilities() -> capability_sets::Input {
+     capability_sets::Input {
+         input_flags: capability_sets::InputFlags::SCANCODES
+-            | capability_sets::InputFlags::MOUSE_RELATIVE
+             | capability_sets::InputFlags::MOUSEX
+             | capability_sets::InputFlags::FASTPATH_INPUT
+             | capability_sets::InputFlags::UNICODE

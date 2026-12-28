@@ -1,0 +1,9 @@
+[Unit]
+Description=Fit the screen to the phone or computer that connects over remote desktop
+BindsTo=app-io.lamco.rdp-server.service
+After=app-io.lamco.rdp-server.service bi-rdp-fit-undo.service
+
+[Service]
+ExecStart=/usr/lib/bi-os/bi-rdp-fit
+Restart=on-failure
+RestartSec=2

@@ -1,0 +1,10 @@
+[Unit]
+Description=Look every day whether the lists of the firewall are a week old
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=1d
+RandomizedDelaySec=30min
+
+[Install]
+WantedBy=timers.target

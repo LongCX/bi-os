@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=btop
+GenericName=System Monitor
+Comment=Processor, memory, disks, network and programs at a glance
+# In a window with a name of its own, or the dock would show it as one more terminal.
+Exec=foot --app-id=btop --title=btop btop
+Icon=btop
+Categories=System;Monitor;
+Keywords=system;process;task;monitor;cpu;memory;

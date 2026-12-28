@@ -1,0 +1,22 @@
+---
+componentName: bi
+windowExpanding: normal
+windowSize: 1000px,640px
+strings:
+    productName: "bi-os"
+    shortProductName: "bi-os"
+    version: "26.04"
+    shortVersion: "26.04"
+    versionedName: "bi-os 26.04"
+    shortVersionedName: "bi-os 26.04"
+    bootloaderEntryName: "Ubuntu"
+images:
+    productLogo: "logo.png"
+    productIcon: "logo.png"
+slideshow: "show.qml"
+slideshowAPI: 2
+style:
+    SidebarBackground: "#31363B"
+    SidebarText: "#EFF0F1"
+    SidebarTextCurrent: "#FFFFFF"
+    SidebarBackgroundCurrent: "#2980B9"

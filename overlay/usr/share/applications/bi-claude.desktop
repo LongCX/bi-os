@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Claude Code
+Comment=Coding assistant for the terminal (installed at the first click)
+Exec=bi-get claude
+Icon=bi-app-claude
+Categories=Development;
+Keywords=ai;terminal;

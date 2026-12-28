@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Docker
+Comment=Engine, Compose and Buildx (installed at the first click)
+Exec=bi-get docker
+Icon=bi-app-docker
+Categories=Development;
+Keywords=container;compose;buildx;

@@ -1,0 +1,33 @@
+{
+  "created": "2026-12-25T00:00:00Z",
+  "updated": "2026-12-25T00:00:00Z",
+  "name": "000-bi-ai",
+  "description": "From this computer into its own AI machine, by ssh",
+  "action": "allow",
+  "duration": "always",
+  "operator": {
+    "operand": "list",
+    "data": "",
+    "type": "list",
+    "sensitive": false,
+    "list": [
+      {
+        "operand": "dest.ip",
+        "data": "10.213.77.2",
+        "type": "simple",
+        "sensitive": false,
+        "list": []
+      },
+      {
+        "operand": "dest.port",
+        "data": "22",
+        "type": "simple",
+        "sensitive": false,
+        "list": []
+      }
+    ]
+  },
+  "enabled": true,
+  "precedence": false,
+  "nolog": false
+}

@@ -1,0 +1,21 @@
+[Unit]
+Description=Open the bi-os vault
+ConditionKernelCommandLine=boot=casper
+DefaultDependencies=no
+Conflicts=shutdown.target
+Wants=plymouth-start.service
+After=local-fs.target systemd-tmpfiles-setup.service systemd-udev-trigger.service plymouth-start.service
+# Everything that reads what the vault holds waits for it. ufw comes before the network.
+Before=shutdown.target ufw.service network-pre.target NetworkManager.service opensnitch.service polkit.service systemd-user-sessions.service display-manager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/python3 -I /usr/lib/bi-os/bi-vault-boot start
+# Name lookup starts long before the password is typed. The vault may hold the user's choice of DNS.
+ExecStartPost=-/usr/bin/systemctl --no-block try-restart systemd-resolved.service
+TimeoutStartSec=infinity
+StandardOutput=journal
+
+[Install]
+WantedBy=multi-user.target

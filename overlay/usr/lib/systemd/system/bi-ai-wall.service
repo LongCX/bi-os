@@ -1,0 +1,17 @@
+[Unit]
+Description=The wall around the AI machine
+DefaultDependencies=no
+After=local-fs.target systemd-modules-load.service
+Before=network-pre.target libvirtd.service shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /usr/share/bi-os/ai-wall.nft
+
+[Install]
+WantedBy=multi-user.target
+# Without the wall there are no machines. This also holds when libvirt is only installed later.
+RequiredBy=libvirtd.service

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=DNS
+GenericName=Name lookups
+Comment=Choose who looks up names: Quad9, or your NextDNS profile
+Exec=bi-dns
+Icon=preferences-system-network-server
+Categories=System;Security;Network;
+Keywords=dns;nextdns;quad9;resolver;block;ads;

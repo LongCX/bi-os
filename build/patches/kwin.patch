@@ -1,0 +1,424 @@
+Screens that have been switched off must stay off.
+
+Many monitors drop their connection for a moment when they fall asleep, or while they look
+through their inputs. KWin took the monitor that came back for a new one, or its own moving
+of the pointer for the user's hand, and switched everything on again. On a desktop computer
+that could go on every minute for as long as the screen was locked.
+
+Both changes are KDE's own (bugs.kde.org/518271), taken over from the releases of KWin:
+- src/pointer_input.cpp: 6.7.3, commit 7ef75142
+- src/workspace.cpp: 6.8.4, commit d54aba0d; here the list of monitors is kept outside the
+  class, so that plugins built for Ubuntu's KWin still fit.
+
+One thing is added to the second: a monitor that comes back to the same connector is the
+same one, even if it cannot be read yet who made it. KWin gives it a new identity then
+(discuss.kde.org/t/51450), and KDE's correction does not notice.
+
+A shared screen must be smooth. src/plugins/screencast, for remote desktop:
+- KWin counted the time to the next picture from when the last one had been sent, so 60 pictures
+  a second became 53 to 57, and each waited about 9 ms (a simulation of its code). KDE's own
+  correction, 6.8.0, commit 3fad2bbc (bugs.kde.org/524129). KWin 6.8.0 to 6.8.4 stutter for
+  other reasons (bugs.kde.org/525619, 529231), so moving there is no way out.
+- Without a free buffer a picture was dropped for good. When it was the last before a pause,
+  the one before it stayed on the client's screen. Now there is another try; Mutter does the same.
+- The pointer is drawn smoothly at 163 %: KDE's own, after 6.6.7, commit b9fbc7f8 (bugs.kde.org/528423).
+
+The monitor of this computer stays off while somebody controls it from afar. src/backends/drm:
+- While the file $XDG_RUNTIME_DIR/bi-screen/dark is there (bi_rdp/fit.py makes it), no monitor gets a
+  signal, but everything is drawn as if they were on. With DPMS nothing would be drawn: the windows
+  are told that nobody sees them. This is of bi-os, KDE has no such thing.
+- The monitor is not asked whether it can show the size of a phone, as it does not have to.
+- A monitor without a signal soon falls asleep, and many then look as if they were unplugged. KWin
+  leaves its outputs alone until they are lit again, and gives them five seconds to wake up.
+
+--- a/src/backends/drm/drm_backend.cpp
++++ b/src/backends/drm/drm_backend.cpp
+@@ -13,6 +13,7 @@
+ #include "backends/libinput/libinputbackend.h"
+ #include "core/outputconfiguration.h"
+ #include "core/session.h"
++#include "drm_dark.h"
+ #include "drm_egl_backend.h"
+ #include "drm_gpu.h"
+ #include "drm_layer.h"
+@@ -24,15 +25,19 @@
+ #include "drm_virtual_output.h"
+ #include "utils/envvar.h"
+ #include "utils/udev.h"
++#include "workspace.h"
+ // KF5
+ #include <KCoreAddons>
+ #include <KLocalizedString>
+ // Qt
+ #include <QCoreApplication>
++#include <QDir>
+ #include <QElapsedTimer>
+ #include <QFileInfo>
++#include <QFileSystemWatcher>
+ #include <QSocketNotifier>
+ #include <QStringBuilder>
++#include <QTimer>
+ // system
+ #include <algorithm>
+ #include <cerrno>
+@@ -92,6 +97,38 @@
+     return m_outputs | std::ranges::to<QList<BackendOutput *>>();
+ }
+ 
++/**
++ * Remote desktop makes the file "dark" in the folder "bi-screen" of the session while somebody
++ * controls this computer from afar, and takes it away afterwards.
++ */
++static void watchForDarkness(DrmBackend *backend)
++{
++    const QString runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
++    const QString folder = runtime + QStringLiteral("/bi-screen");
++    if (runtime.isEmpty() || !QDir().mkpath(folder)) {
++        return;
++    }
++    auto watcher = new QFileSystemWatcher({folder}, backend);
++    QObject::connect(watcher, &QFileSystemWatcher::directoryChanged, backend, [backend, folder]() {
++        const bool dark = QFileInfo::exists(folder + QStringLiteral("/dark"));
++        if (dark == s_monitorsAreDark || !workspace()) {
++            return;
++        }
++        s_monitorsAreDark = dark;
++        s_monitorsAreAsleep = true;
++        OutputConfiguration config;
++        workspace()->applyOutputConfiguration(config);
++        if (!dark) {
++            QTimer::singleShot(5000, backend, [backend]() {
++                if (!s_monitorsAreDark) {
++                    s_monitorsAreAsleep = false;
++                    backend->updateOutputs(); // some may really have been unplugged
++                }
++            });
++        }
++    });
++}
++
+ bool DrmBackend::initialize()
+ {
+     m_explicitGpus = splitPathList(qEnvironmentVariable("KWIN_DRM_DEVICES"), ':');
+@@ -169,6 +206,7 @@
+         });
+         qCDebug(KWIN_DRM) << "chose" << m_gpus.front()->drmDevice()->path() << "as the primary GPU";
+     }
++    watchForDarkness(this);
+     return true;
+ }
+ 
+--- a/src/backends/drm/drm_dark.h
++++ b/src/backends/drm/drm_dark.h
+@@ -0,0 +1,24 @@
++/*
++    SPDX-FileCopyrightText: 2026 the makers of bi-os
++    SPDX-License-Identifier: GPL-2.0-or-later
++*/
++#pragma once
++
++namespace KWin
++{
++
++/**
++ * Whether the monitors get no signal while everything goes on being drawn as if they were on, for
++ * somebody who looks from afar. For the rest of KWin they are on: with DPMS, windows are told that
++ * nobody sees them, and nothing is drawn any more.
++ */
++inline bool s_monitorsAreDark = false;
++
++/**
++ * From when they go dark until a while after they are lit again: without a signal many monitors
++ * fall asleep and look as if they were unplugged, and it takes a signal and seconds to wake them.
++ * Until then the desktop stays as it is, with all that is known of them.
++ */
++inline bool s_monitorsAreAsleep = false;
++
++}
+--- a/src/backends/drm/drm_gpu.cpp
++++ b/src/backends/drm/drm_gpu.cpp
+@@ -18,6 +18,7 @@
+ #include "drm_commit_thread.h"
+ #include "drm_connector.h"
+ #include "drm_crtc.h"
++#include "drm_dark.h"
+ #include "drm_egl_backend.h"
+ #include "drm_layer.h"
+ #include "drm_logging.h"
+@@ -252,6 +253,9 @@
+     if (!m_isActive) {
+         return false;
+     }
++    if (s_monitorsAreAsleep && !m_drmOutputs.isEmpty()) {
++        return true;
++    }
+     DrmUniquePtr<drmModeRes> resources(drmModeGetResources(m_fd));
+     if (!resources) {
+         qCWarning(KWIN_DRM) << "drmModeGetResources failed:" << strerror(errno);
+--- a/src/backends/drm/drm_output.cpp
++++ b/src/backends/drm/drm_output.cpp
+@@ -21,6 +21,7 @@
+ #include "core/renderloop.h"
+ #include "core/renderloop_p.h"
+ #include "core/session.h"
++#include "drm_dark.h"
+ #include "drm_layer.h"
+ #include "drm_logging.h"
+ #include "utils/kernel.h"
+@@ -28,6 +29,7 @@
+ #include <QCryptographicHash>
+ #include <QMatrix4x4>
+ #include <QPainter>
++#include <QTimer>
+ // c++
+ #include <cerrno>
+ // drm
+@@ -289,6 +291,9 @@
+ 
+ bool DrmOutput::testPresentation(const std::shared_ptr<OutputFrame> &frame)
+ {
++    if (s_monitorsAreDark) {
++        return true;
++    }
+     m_desiredPresentationMode = frame->presentationMode();
+     const auto layers = m_pipeline->layers();
+     const bool nonPrimaryEnabled = std::ranges::any_of(layers, [](OutputLayer *layer) {
+@@ -329,6 +334,20 @@
+ 
+ bool DrmOutput::present(const QList<OutputLayer *> &layersToUpdate, const std::shared_ptr<OutputFrame> &frame)
+ {
++    if (s_monitorsAreDark) {
++        // No monitor says when it has shown the picture, so a clock does. As with a monitor that is
++        // at its next turn, also after a late one: at once, a slow computer would draw without a pause.
++        using namespace std::chrono;
++        const nanoseconds now = steady_clock::now().time_since_epoch();
++        const nanoseconds last = m_renderLoop->lastPresentationTimestamp();
++        const nanoseconds turn(1'000'000'000'000ull / std::max(refreshRate(), 1u));
++        const nanoseconds next = last + turn * (std::max(now - last, 0ns) / turn + 1);
++        m_renderLoop->setPresentationMode(PresentationMode::VSync);
++        QTimer::singleShot(duration_cast<milliseconds>(next - now), Qt::PreciseTimer, m_renderLoop.get(), [frame, next]() {
++            frame->presented(next, PresentationMode::VSync);
++        });
++        return true;
++    }
+     m_desiredPresentationMode = frame->presentationMode();
+     const bool needsModeset = m_gpu->needsModeset();
+     bool success;
+@@ -557,7 +576,7 @@
+     m_pipeline->setOverscan(m_nextState->overscan);
+     m_pipeline->setRgbRange(m_nextState->rgbRange);
+     m_pipeline->setEnable(m_nextState->enabled);
+-    m_pipeline->setActive(m_nextState->enabled && m_nextState->dpmsMode == DpmsMode::On);
++    m_pipeline->setActive(m_nextState->enabled && m_nextState->dpmsMode == DpmsMode::On && !s_monitorsAreDark);
+     m_pipeline->setHighDynamicRange(hdr);
+     m_pipeline->setWideColorGamut(bt2020);
+ 
+--- a/src/plugins/screencast/screencaststream.cpp
++++ b/src/plugins/screencast/screencaststream.cpp
+@@ -25,6 +25,7 @@
+ #include "screencastsource.h"
+ #include "utils/drm_format_helper.h"
+ 
++#include <utility>
+ #include <KLocalizedString>
+ 
+ #include <QLoggingCategory>
+@@ -133,7 +134,7 @@
+         m_source->pause();
+         break;
+     case PW_STREAM_STATE_STREAMING:
+-        m_lastSent.reset();
++        m_nextDue.reset();
+         m_source->resume();
+         break;
+     case PW_STREAM_STATE_CONNECTING:
+@@ -350,8 +351,7 @@
+ 
+     m_pendingFrame.setSingleShot(true);
+     connect(&m_pendingFrame, &QTimer::timeout, this, [this] {
+-        record(m_pendingContents);
+-        m_pendingContents = Contents();
++        record(std::exchange(m_pendingContents, Contents()));
+     });
+ }
+ 
+@@ -390,13 +390,21 @@
+ 
+ uint ScreenCastStream::framerate()
+ {
+-    if (m_pwStream) {
+-        return m_videoFormat.max_framerate.num / m_videoFormat.max_framerate.denom;
++    if (m_pwStream && m_videoFormat.max_framerate.denom != 0) {
++        return (m_videoFormat.max_framerate.num + m_videoFormat.max_framerate.denom / 2) / m_videoFormat.max_framerate.denom;
+     }
+ 
+     return 0;
+ }
+ 
++std::chrono::nanoseconds ScreenCastStream::frameInterval() const
++{
++    if (m_videoFormat.max_framerate.num == 0) {
++        return std::chrono::nanoseconds::zero();
++    }
++    return std::chrono::nanoseconds(1'000'000'000ull * m_videoFormat.max_framerate.denom / m_videoFormat.max_framerate.num);
++}
++
+ uint ScreenCastStream::nodeId()
+ {
+     return m_pwNodeId;
+@@ -505,12 +513,10 @@
+         return;
+     }
+     std::chrono::milliseconds waitInterval{0};
+-    if (m_videoFormat.max_framerate.num != 0 && m_lastSent.has_value()) {
++    if (frameInterval() != std::chrono::nanoseconds::zero() && m_nextDue.has_value()) {
+         const auto now = std::chrono::steady_clock::now();
+-        const auto frameInterval = std::chrono::milliseconds(1000 * m_videoFormat.max_framerate.denom / m_videoFormat.max_framerate.num);
+-        const auto lastSentAgo = std::chrono::duration_cast<std::chrono::milliseconds>(now - m_lastSent.value());
+-        if (lastSentAgo < frameInterval) {
+-            waitInterval = frameInterval - lastSentAgo;
++        if (m_nextDue.value() > now) {
++            waitInterval = std::chrono::ceil<std::chrono::milliseconds>(m_nextDue.value() - now);
+         }
+     }
+     m_pendingFrame.start(waitInterval);
+@@ -576,6 +582,10 @@
+ 
+     struct pw_buffer *pwBuffer = dequeueBuffer();
+     if (!pwBuffer) {
++        // Whoever watches has not given a buffer back yet. Without another try the last picture
++        // before a pause is never seen.
++        m_pendingContents |= contents;
++        m_pendingFrame.start(std::chrono::milliseconds(4));
+         return;
+     }
+ 
+@@ -660,7 +670,14 @@
+     }
+ 
+     pw_stream_queue_buffer(m_pwStream, pwBuffer);
+-    m_lastSent = std::chrono::steady_clock::now();
++
++    const auto now = std::chrono::steady_clock::now();
++    const auto interval = frameInterval();
++    if (!m_nextDue.has_value() || m_nextDue.value() + interval < now) {
++        m_nextDue = now + interval;
++    } else {
++        m_nextDue.value() += interval;
++    }
+ 
+     resize(m_source->textureSize());
+ }
+@@ -747,7 +764,7 @@
+     spa_pod_builder podBuilder = SPA_POD_BUILDER_INIT(buffer, 2048);
+     spa_fraction defFramerate = SPA_FRACTION(0, 1);
+     spa_fraction minFramerate = SPA_FRACTION(0, 1);
+-    spa_fraction maxFramerate = SPA_FRACTION(m_source->refreshRate() / 1000, 1);
++    spa_fraction maxFramerate = SPA_FRACTION(m_source->refreshRate(), 1000);
+ 
+     spa_rectangle resolution = SPA_RECTANGLE(uint32_t(m_resolution.width()), uint32_t(m_resolution.height()));
+ 
+@@ -862,6 +879,7 @@
+     const QImage image = kwinApp()->cursorImage().image();
+     if (!image.isNull()) {
+         QPainter painter(&dest);
++        painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+         painter.drawImage(Rect({0, 0}, targetSize), image);
+     }
+ }
+--- a/src/plugins/screencast/screencaststream.h
++++ b/src/plugins/screencast/screencaststream.h
+@@ -100,6 +100,7 @@
+     pw_buffer *dequeueBuffer();
+     void record(Contents contents);
+     void bumpBufferAge(ScreenCastBuffer *renderedBuffer);
++    std::chrono::nanoseconds frameInterval() const;
+ 
+     std::optional<ScreenCastDmaBufTextureParams> testCreateDmaBuf(const QSize &size, quint32 format, const QList<uint64_t> &modifiers);
+ 
+@@ -133,7 +134,7 @@
+     bool m_hasDmaBuf = false;
+     quint32 m_drmFormat = 0;
+ 
+-    std::optional<std::chrono::steady_clock::time_point> m_lastSent;
++    std::optional<std::chrono::steady_clock::time_point> m_nextDue;
+     QTimer m_pendingFrame;
+     Contents m_pendingContents = Content::None;
+     QList<pw_buffer *> m_dequeuedBuffers;
+--- a/src/pointer_input.cpp
++++ b/src/pointer_input.cpp
+@@ -996,8 +996,7 @@
+     }
+ 
+     m_lastOutputWasPlaceholder = output->isPlaceholder();
+-    // TODO: better way to get timestamps
+-    processMotionAbsolute(output->geometry().center(), waylandServer()->seat()->timestamp());
++    warp(output->geometry().center());
+ }
+ 
+ QPointF PointerInputRedirection::position() const
+--- a/src/workspace.cpp
++++ b/src/workspace.cpp
+@@ -1311,7 +1311,6 @@
+     const auto availableOutputs = kwinApp()->outputBackend()->outputs();
+     const auto oldLogicalOutputs = m_outputs;
+     QList<BackendOutput *> newBackendOutputs;
+-    bool wakeUp = false;
+ 
+     for (BackendOutput *output : availableOutputs) {
+         output->setAutoRotateAvailable(m_orientationSensor->isAvailable());
+@@ -1372,7 +1371,6 @@
+         output->backendOutput()->ref();
+         m_tileManagers[output] = std::make_unique<TileManager>(output);
+         Q_EMIT outputAdded(output);
+-        wakeUp |= !output->isPlaceholder() && !m_recentlyRemovedDpmsOffOutputs.contains(output->uuid());
+     }
+ 
+     m_placementTracker->inhibit();
+@@ -1433,20 +1431,40 @@
+     Q_EMIT outputsChanged();
+ 
+     for (LogicalOutput *output : removed) {
+-        if (m_dpms == Workspace::DpmsState::Off) {
+-            m_recentlyRemovedDpmsOffOutputs.push_back(output->uuid());
+-            QTimer::singleShot(s_dpmsTimeout, [this, uuid = output->uuid()]() {
+-                m_recentlyRemovedDpmsOffOutputs.removeOne(uuid);
+-            });
+-        }
+         output->backendOutput()->unref();
+         output->unref();
+     }
+ 
+     // if a new output was added, turn all displays on
++    // Not in the class, which would change its layout for plugins. Holds the names of the
++    // connectors as well: a monitor that comes back may not say yet who it is, and then
++    // gets a new uuid.
++    static QList<QString> s_previousBackendOutputs;
++    const auto wasThere = [this](const QString &id) {
++        return s_previousBackendOutputs.contains(id) || m_recentlyRemovedDpmsOffOutputs.contains(id);
++    };
++    const bool wakeUp = std::ranges::any_of(availableOutputs, [&wasThere](BackendOutput *output) {
++        return !output->isPlaceholder() && !output->isNonDesktop() && !wasThere(output->uuid()) && !wasThere(output->name());
++    });
+     if (wakeUp) {
+         requestDpmsState(DpmsState::On);
+     }
++
++    QList<QString> currentBackendOutputs;
++    for (BackendOutput *output : availableOutputs) {
++        currentBackendOutputs << output->uuid() << output->name();
++    }
++    if (m_dpms == Workspace::DpmsState::Off) {
++        for (const QString &id : std::as_const(s_previousBackendOutputs)) {
++            if (!currentBackendOutputs.contains(id)) {
++                m_recentlyRemovedDpmsOffOutputs.push_back(id);
++                QTimer::singleShot(s_dpmsTimeout, [this, id]() {
++                    m_recentlyRemovedDpmsOffOutputs.removeOne(id);
++                });
++            }
++        }
++    }
++    s_previousBackendOutputs = currentBackendOutputs;
+ }
+ 
+ void Workspace::assignBrightnessDevices(OutputConfiguration &outputConfig)

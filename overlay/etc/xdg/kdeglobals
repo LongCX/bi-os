@@ -1,0 +1,6 @@
+[KDE]
+LookAndFeelPackage=org.kde.breeze.desktop
+
+[General]
+TerminalApplication=foot
+TerminalService=foot.desktop

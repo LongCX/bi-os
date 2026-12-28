@@ -1,0 +1,10 @@
+[Unit]
+Description=Lock the screen when somebody leaves over remote desktop
+BindsTo=app-io.lamco.rdp-server.service
+After=app-io.lamco.rdp-server.service
+
+[Service]
+RuntimeDirectory=bi-rdp-lock
+ExecStart=/usr/lib/bi-os/bi-rdp-lock
+ExecStopPost=/usr/lib/bi-os/bi-rdp-lock stopped
+Restart=on-failure

@@ -1,0 +1,10 @@
+deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://archive.ubuntu.com/ubuntu resolute main restricted universe
+deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://archive.ubuntu.com/ubuntu resolute-updates main restricted universe
+deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://security.ubuntu.com/ubuntu resolute-security main restricted universe
+deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://archive.ubuntu.com/ubuntu stonking main restricted universe
+deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://archive.ubuntu.com/ubuntu stonking-updates main restricted universe
+deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://security.ubuntu.com/ubuntu stonking-security main restricted universe
+deb [arch=amd64 signed-by=@KEYS@/bi-ngosen.gpg] https://ngosen.github.io/ngosen/apt resolute main
+deb [arch=amd64 signed-by=@KEYS@/bi-brave.gpg] https://brave-browser-apt-release.s3.brave.com/ stable main
+deb [arch=amd64 signed-by=@KEYS@/bi-onlyoffice.gpg] https://download.onlyoffice.com/repo/debian squeeze main
+deb [arch=amd64 signed-by=@KEYS@/bi-lamco.gpg] https://apt.lamco.ai stable main

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Note##
+GenericName=Text Editor
+Comment=Edit text and code
+Exec=notesharp %F
+Icon=notesharp
+Categories=Utility;TextEditor;Development;
+Keywords=text;editor;notepad;code;notesharp;
+StartupNotify=true
+StartupWMClass=notesharp
+MimeType=text/plain;text/markdown;text/x-python;text/css;text/javascript;text/x-log;application/json;application/xml;application/x-yaml;application/x-shellscript;

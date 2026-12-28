@@ -1,0 +1,4 @@
+# Remote desktop asks for the password of the account. Never without one: the package's own
+# file would let an account in that has none.
+auth     required   pam_unix.so
+@include common-account

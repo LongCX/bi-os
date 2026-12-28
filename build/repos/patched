@@ -1,0 +1,11 @@
+Explanation: bi-os corrects these two itself (build/patches), and the corrections only fit
+Explanation: these versions. A rebuild takes them again, also when Ubuntu has newer ones.
+Explanation: To move on, change the version here and DATED in build/lib.sh, and see to it
+Explanation: that the patch still fits, or is no longer needed.
+Package: src:kwin
+Pin: version 4:6.6.7-0ubuntu0.1
+Pin-Priority: 1001
+
+Package: src:opensnitch
+Pin: version 1.6.9-3ubuntu1
+Pin-Priority: 1001

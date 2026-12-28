@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Outgoing connections
+GenericName=Firewall
+Comment=Choose what programs may connect to
+Exec=bi-outbound
+Icon=firewall-config
+Categories=System;Security;Network;
+Keywords=firewall;opensnitch;strict;block;allow;mode;

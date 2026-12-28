@@ -1,0 +1,90 @@
+Explanation: 26.10 (stonking) is here for its kernel only. When 26.04 itself
+Explanation: ships a newer hardware-enablement kernel, that version wins.
+Package: *
+Pin: release n=stonking*
+Pin-Priority: -1
+
+Package: linux-generic-hwe-26.04 linux-image-generic-hwe-26.04 linux-image-generic linux-image-7.3.* linux-modules-7.3.* linux-main-modules-* linux-firmware*
+Pin: release n=stonking*
+Pin-Priority: 500
+
+Explanation: Third-party repositories may only provide the package we use them for.
+Package: *
+Pin: origin ngosen.github.io
+Pin-Priority: -1
+
+Package: fcitx5-ngosen
+Pin: origin ngosen.github.io
+Pin-Priority: 500
+
+Package: *
+Pin: origin brave-browser-apt-release.s3.brave.com
+Pin-Priority: -1
+
+Package: brave-browser brave-keyring
+Pin: origin brave-browser-apt-release.s3.brave.com
+Pin-Priority: 500
+
+Package: *
+Pin: origin download.onlyoffice.com
+Pin-Priority: -1
+
+Package: onlyoffice-desktopeditors
+Pin: origin download.onlyoffice.com
+Pin-Priority: 500
+
+Package: *
+Pin: origin apt.syncthing.net
+Pin-Priority: -1
+
+Package: syncthing
+Pin: origin apt.syncthing.net
+Pin-Priority: 500
+
+Package: *
+Pin: origin downloads.claude.ai
+Pin-Priority: -1
+
+Package: claude-code
+Pin: origin downloads.claude.ai
+Pin-Priority: 500
+
+Package: *
+Pin: origin dl.google.com
+Pin-Priority: -1
+
+Package: google-chrome-stable
+Pin: origin dl.google.com
+Pin-Priority: 500
+
+Package: *
+Pin: origin packages.microsoft.com
+Pin-Priority: -1
+
+Package: code
+Pin: origin packages.microsoft.com
+Pin-Priority: 500
+
+Package: *
+Pin: origin download.docker.com
+Pin-Priority: -1
+
+Package: docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+Pin: origin download.docker.com
+Pin-Priority: 500
+
+Package: *
+Pin: origin pkgs.tailscale.com
+Pin-Priority: -1
+
+Package: tailscale
+Pin: origin pkgs.tailscale.com
+Pin-Priority: 500
+
+Package: *
+Pin: origin apt.lamco.ai
+Pin-Priority: -1
+
+Package: lamco-rdp-server
+Pin: origin apt.lamco.ai
+Pin-Priority: 500
