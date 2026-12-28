@@ -58,6 +58,13 @@ Bạn chọn cái nào thì chỉ cái đó được giữ.
 được mã hoá, kèm theo WireGuard và NextDNS nếu bạn cần. Ứng dụng muốn đọc clipboard (nội dung bạn vừa chép), dùng camera
 hay micro cũng phải được bạn đồng ý.
 
+### DNS theo hồ sơ NextDNS của riêng bạn
+
+DNS là "danh bạ" đổi tên trang web thành địa chỉ máy. bi-os mã hoá sẵn việc tra cứu này (mặc định qua Quad9). Nếu bạn dùng
+[NextDNS](https://nextdns.io), hãy mở **DNS** trong menu rồi dán **Profile ID**: danh sách chặn quảng cáo, mã độc hay trang
+không phù hợp mà bạn đã cài trong hồ sơ sẽ áp dụng cho cả máy, không riêng trình duyệt. Không cần mật khẩu hay API key.
+[Cách làm](docs/user-guide.md#mạng).
+
 ### Máy ở nhà, bạn cầm điện thoại đi
 
 bi-os có sẵn máy chủ RDP (điều khiển máy tính từ xa). Trên iPhone hoặc Android, bạn mở **Windows App** là vào được, màn
@@ -72,6 +79,12 @@ không chạm tới tệp của bạn.
 
 > Một lưu ý: giao diện hệ thống là **tiếng Anh**, giờ UTC. Phần hỗ trợ tiếng Việt nằm ở bộ gõ, font, cách hiển thị chữ và
 > bộ tài liệu này.
+
+### Vài thứ nhỏ mà tiện
+
+- **Ba chế độ tường lửa:** hỏi mọi kết nối, tự cho qua trang phổ biến, hoặc mở hết trong lúc dò lỗi.
+- **Cập nhật USB mà không mất Vault:** ghi ISO mới bằng `bi-usb update`.
+- **Wi-Fi khách sạn, quán cà phê:** mở **Wi-Fi sign-in page** để qua được trang đăng nhập.
 
 ## Yêu cầu
 

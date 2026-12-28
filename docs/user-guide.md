@@ -97,10 +97,24 @@ khi bạn cài lại từ ISO mới. Để bỏ giữ và chấp nhận mất c�
 ## Mạng
 
 - **WireGuard:** biểu tượng mạng → Configure → **+** → *Import VPN connection*, chọn tệp `.conf`.
-- **NextDNS:** mở **DNS** trong menu, chọn *NextDNS* và dán Profile ID. Dùng được cho cả gói miễn phí và trả phí. Tên máy
-  bạn đặt sẽ hiện trong nhật ký NextDNS. Lệnh tương đương: `bi-dns nextdns abc123 "Tên máy"`, `bi-dns quad9`, `bi-dns status`.
+- **NextDNS:** xem [bên dưới](#dùng-hồ-sơ-nextdns-của-bạn).
+- **Tường lửa:** đổi chế độ trong menu **Outgoing connections**, hoặc bằng `bi-outbound strict|normal|open`. `strict` (mặc
+  định) hỏi mọi kết nối mới, `normal` tự cho qua trang phổ biến, `open` cho qua tất cả. Xem [chi tiết](security.md#chiều-ra).
 - **Wi-Fi có trang đăng nhập** (khách sạn, quán cà phê): mở **Wi-Fi sign-in page**. DNS mã hoá tạm tắt trong 5 phút rồi tự
   bật lại.
+
+### Dùng hồ sơ NextDNS của bạn
+
+1. Đăng nhập [my.nextdns.io](https://my.nextdns.io), vào trang **Setup** và chép **Profile ID** (mã ngắn, ví dụ `abc123`).
+2. Mở **DNS** trong menu, chọn *NextDNS* rồi dán vào. Dán cả đường dẫn của hồ sơ cũng được.
+3. Tên máy là tuỳ chọn, điền thì nó hiện trong nhật ký NextDNS.
+
+Máy sẽ hỏi thử NextDNS xem đã đúng hồ sơ chưa. Nếu chưa, bạn được chọn giữ lại hoặc quay về như cũ.
+
+- Chặn gì, ghi nhật ký gì là do cài đặt trong tài khoản NextDNS của bạn. Nhật ký nằm ở phía NextDNS.
+- Việc tra tên luôn được mã hoá. Nếu NextDNS không trả lời thì dừng lại, không lặng lẽ chuyển sang máy chủ khác.
+- Muốn lựa chọn này còn sau khi tắt máy (khi chạy từ USB), hãy tạo [Vault](#vault). Mục giữ Wi-Fi và DNS được bật sẵn.
+- Dòng lệnh: `bi-dns nextdns abc123 "Tên máy"`, `bi-dns quad9`, `bi-dns status`.
 
 ## Điều khiển từ xa
 

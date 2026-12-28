@@ -99,10 +99,25 @@ a newer image. To release them and lose the patches: `sudo apt-mark unhold $(apt
 ## Network
 
 - **WireGuard:** network icon → Configure → **+** → *Import VPN connection*, and pick the `.conf` file.
-- **NextDNS:** open **DNS** in the menu, choose *NextDNS* and paste your Profile ID. Works with free and paid plans. The
-  device name you set shows in the NextDNS logs. Commands: `bi-dns nextdns abc123 "Name"`, `bi-dns quad9`, `bi-dns status`.
+- **NextDNS:** see [below](#use-your-nextdns-profile).
+- **Firewall:** change the mode in the **Outgoing connections** menu, or with `bi-outbound strict|normal|open`. `strict`
+  (default) asks about every new connection, `normal` lets well-known sites through, `open` lets everything out. See the
+  [details](security.md#outgoing).
 - **Wi-Fi with a sign-in page** (hotels, cafés): open **Wi-Fi sign-in page**. Encrypted DNS is off for 5 minutes, then
   turns itself on again.
+
+### Use your NextDNS profile
+
+1. Sign in at [my.nextdns.io](https://my.nextdns.io), open **Setup** and copy the **Profile ID** (a short code such as `abc123`).
+2. Open **DNS** in the menu, choose *NextDNS* and paste it. A link to the profile works too.
+3. The computer name is optional; if set, it shows in the NextDNS logs.
+
+The computer then asks NextDNS whether the right profile is in use. If not, you can keep it or go back.
+
+- What is blocked and logged follows the settings of your NextDNS account. The logs are held by NextDNS.
+- Lookups are always encrypted. If NextDNS does not answer, they stop rather than go to another server.
+- To keep the choice after shutdown (when running from USB), create a [Vault](#vault). The item for Wi-Fi and DNS is on by default.
+- Commands: `bi-dns nextdns abc123 "Name"`, `bi-dns quad9`, `bi-dns status`.
 
 ## Remote desktop
 

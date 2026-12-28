@@ -44,6 +44,12 @@ the firewall asking before a command connects out. [Watch the video](docs/media/
 - The **firewall asks first** when an app connects out, and says where to. Encrypted DNS, WireGuard and NextDNS.
 - **Clipboard, camera, microphone**: apps need your permission.
 
+### DNS with your own NextDNS profile
+
+Name lookups are encrypted from the start (Quad9 by default). If you use [NextDNS](https://nextdns.io), open **DNS** in the
+menu and paste your **Profile ID**: the block lists and rules of your profile then apply to the whole computer, not just the
+browser. No password or API key is needed. [How](docs/en/user-guide.md#network).
+
 ### Your computer at home, from your phone
 A built-in RDP server: use **Windows App** on iPhone or Android, and the screen resizes to fit the phone. By default it
 accepts connections only from your local network and Tailscale.
@@ -55,6 +61,13 @@ without touching your files.
 
 > The system interface is in **English**, the clock in UTC. The Vietnamese support is in input, fonts, text display and
 > the documentation.
+
+### Small things that help
+
+- **Three firewall modes:** ask about every connection, let well-known sites through, or open everything while you
+  troubleshoot.
+- **Update the USB drive and keep the Vault:** write a new image with `bi-usb update`.
+- **Hotel and café Wi-Fi:** open **Wi-Fi sign-in page** to get past the login page.
 
 ## Requirements
 
