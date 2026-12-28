@@ -88,7 +88,8 @@ The eye icon in the system tray lets you:
 - see and withdraw answers under **Your answers…**;
 - clear the clipboard at once, or turn off its automatic clearing after 2 minutes.
 
-KDE asks on its own when an app records the screen. Location services are off for all apps.
+KDE asks on its own when an app records the screen. The system's location service (GeoClue) is off, and Brave and Chrome are blocked from reading
+your location. Websites can still guess your area from your IP address.
 
 **Limits:** Python and bash scripts are allowed per run only. Web pages in Brave are asked about by Brave. Clipboard control
 works only with the exact KWin version of the image; if KWin is replaced, the computer says so.

@@ -90,6 +90,15 @@ Hãy để repo trong thư mục nhà của Ubuntu (`~`), đừng đặt trong `
 | Phiên bản Wine GUI | [packages/README.md](../packages/README.md) |
 | Phiên bản Note## | `build/stages/34-notesharp.sh` |
 
+Vài biến môi trường khi dựng, ví dụ `sudo BI_MSFONTS=0 ./build.sh`:
+
+| Biến | Tác dụng |
+|---|---|
+| `BI_MSFONTS=0` | Không tải font cơ bản của Microsoft |
+| `BI_BRAVE_PROFILE=0` | Không tạo sẵn hồ sơ Brave |
+| `BI_OFFLINE=1` | Font Microsoft đã tải thì dùng, không tải thêm |
+| `BI_EXTRA_CA=tệp.crt` | Thêm chứng chỉ khi dựng sau proxy có chứng chỉ riêng |
+
 ### Gói được giữ phiên bản
 
 `build/repos/held` liệt kê các gói không cập nhật trên bản cài ổ cứng. `build/repos/patched` ghim phiên bản KWin và OpenSnitch

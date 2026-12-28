@@ -93,7 +93,8 @@ Biểu tượng con mắt trên thanh trạng thái cho phép:
 - xem và thu hồi câu trả lời trong **Your answers…**;
 - xoá clipboard ngay, hoặc tắt việc tự xoá sau 2 phút.
 
-KDE hỏi riêng khi ứng dụng quay màn hình. Dịch vụ vị trí bị tắt cho mọi ứng dụng.
+KDE hỏi riêng khi ứng dụng quay màn hình. Dịch vụ vị trí của hệ thống (GeoClue) bị tắt, và Brave, Chrome bị chặn đọc vị trí.
+Trang web vẫn có thể đoán khu vực của bạn qua địa chỉ IP.
 
 **Giới hạn:** script Python, bash chỉ được cho phép theo từng lần chạy. Trang web trong Brave do Brave hỏi riêng. Phần kiểm
 soát clipboard chỉ chạy với đúng phiên bản KWin trong ISO; nếu KWin bị thay, máy sẽ báo.

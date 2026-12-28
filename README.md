@@ -71,9 +71,17 @@ bi-os có sẵn máy chủ RDP (điều khiển máy tính từ xa). Trên iPhon
 hình tự đổi cỡ cho vừa điện thoại. Mặc định, máy chỉ nhận kết nối từ mạng trong nhà và Tailscale (mạng riêng giữa các thiết
 bị của bạn).
 
-### Cần gì nhấp nấy
+Hai điều cần nhớ:
 
-Cài sẵn có Brave, OnlyOffice, Soia, Note##, foot, btop và Wine GUI. Còn Chrome, VS Code, Claude Code, Docker, KVM, Tailscale,
+- Khi chạy từ USB hoặc trong RAM, tài khoản chưa có mật khẩu thì điều khiển từ xa **vẫn đóng**. Hãy đặt mật khẩu trước.
+- Muốn vào máy từ ngoài nhà, bạn cần cài **Tailscale** (bấm vào biểu tượng để tải) và có tài khoản Tailscale.
+
+Các bản sửa cho điện thoại được vá vào một phiên bản cụ thể của máy chủ RDP. Nếu hãng ra bản mới trước khi công thức được
+cập nhật, ISO bạn dựng sẽ dùng bản gốc và không có các bản sửa này.
+
+### Cần gì thì nhấp nấy
+
+Cài sẵn có Brave, OnlyOffice, Soia, Note##, foot, btop, Gwenview (xem ảnh) và Wine GUI. Còn Chrome, VS Code, Claude Code, Docker, KVM, Tailscale,
 Syncthing, FluxDown, OKX Wallet thì bạn nhấp vào mới tải. Có cả một **máy ảo riêng cho AI**, để AI làm việc trong đó mà
 không chạm tới tệp của bạn.
 

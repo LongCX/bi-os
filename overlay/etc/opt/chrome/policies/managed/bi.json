@@ -8,5 +8,6 @@
   "PromotionsEnabled": false,
   "DomainReliabilityAllowed": false,
   "DnsOverHttpsMode": "off",
+  "DefaultGeolocationSetting": 2,
   "BuiltInDnsClientEnabled": false
 }

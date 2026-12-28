@@ -89,6 +89,15 @@ Keep the repository in Ubuntu's home folder (`~`), not under `/mnt/c`: file perm
 | Wine GUI release | [packages/README.md](../../packages/README.md) |
 | Note## version | `build/stages/34-notesharp.sh` |
 
+A few environment variables for the build, for example `sudo BI_MSFONTS=0 ./build.sh`:
+
+| Variable | Effect |
+|---|---|
+| `BI_MSFONTS=0` | Do not download Microsoft's core fonts |
+| `BI_BRAVE_PROFILE=0` | Do not prepare a Brave profile |
+| `BI_OFFLINE=1` | Use the Microsoft fonts already downloaded, fetch no more of them |
+| `BI_EXTRA_CA=file.crt` | Add a certificate when building behind a proxy with its own |
+
 ### Packages held at their version
 
 `build/repos/held` lists the packages that an installation on a disk does not upgrade. `build/repos/patched` pins the

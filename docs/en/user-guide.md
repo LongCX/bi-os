@@ -237,6 +237,14 @@ These have an icon in the menu but take no space yet. Click to download the late
   network give the address: `-p 0.0.0.0:8080:80`.
 - **Docker and virtual machines** use much memory in a session in memory; better on a disk installation.
 
+**Syncthing and the firewall:** bi-os blocks incoming connections and opens no port for Syncthing by itself. For your
+computers at home to connect directly, allow your own network (replace `192.168.1.0/24` with yours):
+
+```
+sudo ufw allow from 192.168.1.0/24 to any port 22000
+sudo ufw allow from 192.168.1.0/24 to any port 21027 proto udp
+```
+
 ## AI machine
 
 **AI machine** in the menu is a separate Ubuntu computer with Claude Code, where an AI can install and change anything

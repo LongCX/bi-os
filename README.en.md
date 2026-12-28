@@ -54,8 +54,16 @@ browser. No password or API key is needed. [How](docs/en/user-guide.md#network).
 A built-in RDP server: use **Windows App** on iPhone or Android, and the screen resizes to fit the phone. By default it
 accepts connections only from your local network and Tailscale.
 
+Two things to know:
+
+- In a session from USB or in memory, remote desktop **stays closed** while the account has no password. Set one first.
+- To reach the computer from outside your home, install **Tailscale** (one click) and have a Tailscale account.
+
+The phone fixes are patches to one version of the RDP server. If its maker releases a newer one before the recipe is
+updated, your image gets the original server without these fixes.
+
 ### Apps on demand
-Preinstalled: Brave, OnlyOffice, Soia, Note##, foot, btop, Wine GUI. Downloaded on click: Chrome, VS Code, Claude Code,
+Preinstalled: Brave, OnlyOffice, Soia, Note##, foot, btop, Gwenview (pictures), Wine GUI. Downloaded on click: Chrome, VS Code, Claude Code,
 Docker, KVM, Tailscale, Syncthing, FluxDown, OKX Wallet, and a **separate virtual machine for AI**, so that an AI can work
 without touching your files.
 

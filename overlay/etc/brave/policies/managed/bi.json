@@ -15,6 +15,7 @@
   "DefaultBrowserSettingEnabled": false,
   "PromotionsEnabled": false,
   "DnsOverHttpsMode": "off",
+  "DefaultGeolocationSetting": 2,
   "BuiltInDnsClientEnabled": false,
   "BraveLocalAIEnabled": false,
   "BravePlaylistEnabled": false,

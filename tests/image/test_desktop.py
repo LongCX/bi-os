@@ -83,7 +83,7 @@ def test_the_look_is_the_one_of_kde(xdg, rootfs):
 def test_browser_policy(rootfs):
     policy = json.loads((rootfs / "etc/brave/policies/managed/bi.json").read_text())
     wanted = {"BraveRewardsDisabled": True, "BraveWalletDisabled": True, "BraveVPNDisabled": True,
-              "BraveAIChatEnabled": False, "DnsOverHttpsMode": "off", "BuiltInDnsClientEnabled": False,
+              "BraveAIChatEnabled": False, "DnsOverHttpsMode": "off", "BuiltInDnsClientEnabled": False, "DefaultGeolocationSetting": 2,
               "MetricsReportingEnabled": False,
               # Nothing is translated, saved or filled in by itself
               "TranslateEnabled": False, "PasswordManagerEnabled": False, "PasswordManagerPasskeysEnabled": False,

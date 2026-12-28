@@ -233,6 +233,14 @@ luôn. Thích gõ lệnh thì dùng `bi-get docker`, còn gõ `bi-get` để xem
   chỉ: `-p 0.0.0.0:8080:80`.
 - **Docker và máy ảo** tốn nhiều bộ nhớ khi chạy trong RAM; nên dùng trên bản cài ổ cứng.
 
+**Syncthing và tường lửa:** bi-os chặn kết nối từ ngoài vào và không tự mở cổng cho Syncthing. Muốn các máy trong nhà nối
+thẳng với nhau, hãy mở cổng cho mạng của bạn (thay `192.168.1.0/24` cho đúng):
+
+```
+sudo ufw allow from 192.168.1.0/24 to any port 22000
+sudo ufw allow from 192.168.1.0/24 to any port 21027 proto udp
+```
+
 ## Máy ảo cho AI
 
 Muốn để AI tự do làm việc mà không lo nó đụng vào tệp của mình? Mục **AI machine** trong menu là một máy ảo Ubuntu riêng
