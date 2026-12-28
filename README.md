@@ -112,6 +112,9 @@ sudo ./build.sh
 Xong bạn sẽ có tệp `out/bi-os.iso`, khoảng 2,6 GB. Lần đầu mất khoảng 50 phút trên máy 4 nhân, các lần sau nhanh hơn. Nếu
 dùng WSL2, hãy đặt repo trong thư mục nhà của Linux (`~`), đừng đặt trong `/mnt/c`.
 
+**Bạn dùng Windows?** Vẫn dựng được ngay trên máy đó bằng WSL2 (Linux chạy bên trong Windows).
+[Làm theo từng bước](docs/development.md#dựng-trên-windows).
+
 ### 2. Ghi ra USB
 
 Bạn có thể dùng [balenaEtcher](https://etcher.balena.io), Rufus (chọn chế độ **DD**), hoặc lệnh dưới đây. **Mọi dữ liệu trên

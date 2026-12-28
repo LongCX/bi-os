@@ -42,6 +42,40 @@ docker run --rm --privileged -v "$PWD":/src -v bi-os-out:/out \
 
 The result is `bi-os.iso` in the repository folder.
 
+## Build on Windows
+
+Build with WSL2, which is Linux running inside Windows 10 or 11. You need a 64-bit Intel or AMD processor and about 30 GB
+of free disk.
+
+> The author has not tried this on Windows. If it fails, please send the log through
+> [Issues](https://github.com/LongCX/bi-os/issues).
+
+1. Open **PowerShell** as administrator, run `wsl --install -d Ubuntu-24.04`, restart if asked, then create a user name
+   and password for Ubuntu.
+2. In the Ubuntu window, run:
+
+```
+sudo apt update
+sudo apt install 7zip cabextract curl dosfstools gcc git golang-go gpg libmnl-dev \
+    libnetfilter-queue-dev mmdebstrap mtools patch pkg-config protobuf-compiler \
+    python3-websockets rsync squashfs-tools ubuntu-keyring wimtools xdotool xorriso \
+    xvfb xz-utils
+git clone https://github.com/LongCX/bi-os ~/bi-os
+cd ~/bi-os
+sudo ./build.sh
+```
+
+3. Copy the image to your Windows Downloads folder (replace `NAME` with your Windows user name):
+
+```
+cp out/bi-os.iso /mnt/c/Users/NAME/Downloads/
+```
+
+4. On Windows, write it to the USB drive with [Rufus](https://rufus.ie) (choose **DD** mode) or
+   [balenaEtcher](https://etcher.balena.io).
+
+Keep the repository in Ubuntu's home folder (`~`), not under `/mnt/c`: file permissions are not kept there and it is slow.
+
 ## Changing things
 
 | To change | Edit |

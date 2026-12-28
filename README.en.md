@@ -93,6 +93,9 @@ sudo ./build.sh
 The result is `out/bi-os.iso`, about 2.6 GB. The first build takes about 50 minutes on 4 cores; later ones are faster.
 Under WSL2 put the repository in your Linux home folder (`~`), not under `/mnt/c`.
 
+**On Windows?** You can build on the same computer with WSL2 (Linux running inside Windows).
+[Step by step](docs/en/development.md#build-on-windows).
+
 ### 2. Write it to a USB drive
 
 Use [balenaEtcher](https://etcher.balena.io), Rufus (**DD** mode) or the command below. Everything on the drive is erased;

@@ -44,6 +44,39 @@ docker run --rm --privileged -v "$PWD":/src -v bi-os-out:/out \
 
 Xong, tệp `bi-os.iso` nằm ngay trong thư mục repo.
 
+## Dựng trên Windows
+
+Bạn dựng bằng WSL2, tức Linux chạy bên trong Windows 10 hoặc 11. Cần CPU Intel hoặc AMD 64-bit và khoảng 30 GB ổ trống.
+
+> Cách này chưa được tác giả chạy thử trên Windows. Nếu gặp lỗi, hãy gửi nhật ký qua
+> [Issues](https://github.com/LongCX/bi-os/issues).
+
+1. Mở **PowerShell** bằng quyền quản trị, chạy `wsl --install -d Ubuntu-24.04`, khởi động lại máy nếu được yêu cầu, rồi
+   tạo tên người dùng và mật khẩu cho Ubuntu.
+2. Trong cửa sổ Ubuntu, chạy:
+
+```
+sudo apt update
+sudo apt install 7zip cabextract curl dosfstools gcc git golang-go gpg libmnl-dev \
+    libnetfilter-queue-dev mmdebstrap mtools patch pkg-config protobuf-compiler \
+    python3-websockets rsync squashfs-tools ubuntu-keyring wimtools xdotool xorriso \
+    xvfb xz-utils
+git clone https://github.com/LongCX/bi-os ~/bi-os
+cd ~/bi-os
+sudo ./build.sh
+```
+
+3. Chép ISO ra thư mục Downloads của Windows (thay `TEN` bằng tên người dùng Windows):
+
+```
+cp out/bi-os.iso /mnt/c/Users/TEN/Downloads/
+```
+
+4. Trên Windows, ghi ISO ra USB bằng [Rufus](https://rufus.ie) (chọn chế độ **DD**) hoặc
+   [balenaEtcher](https://etcher.balena.io).
+
+Hãy để repo trong thư mục nhà của Ubuntu (`~`), đừng đặt trong `/mnt/c`: ở đó quyền tệp không giữ được và rất chậm.
+
 ## Tuỳ chỉnh
 
 | Muốn đổi | Sửa ở |
