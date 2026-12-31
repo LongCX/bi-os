@@ -155,10 +155,12 @@ Bạn có thể ngồi ở máy khác mà dùng máy bi-os như đang ngồi tr�
 
 ### Từ PC Windows
 
-PC nhận hình bằng H.264, do CPU của bi-os nén. Nếu cuộn trang bị giật, thử cách truyền hình của điện thoại: đặt
-`codec = "progressive"` ở mục `[egfx]` của `~/.config/lamco-rdp-server/config.toml`, rồi chạy
-`systemctl --user restart app-io.lamco.rdp-server`. Chữ và cuộn trang nhanh hơn nhiều, nhưng video tốn nhiều băng thông hơn. Muốn
-trở lại, xoá dòng đó.
+PC nhận hình bằng H.264, do CPU của bi-os nén. Chữ đỏ và xanh đậm vì vậy hơi xỉn. Nếu cần đúng màu, hoặc cuộn trang bị giật, thử
+cách truyền hình của điện thoại: ở mục `[egfx]` của `~/.config/lamco-rdp-server/config.toml`, đổi dòng `codec` thành
+`codec = "progressive"` (chưa có dòng đó thì thêm), rồi chạy `systemctl --user restart app-io.lamco.rdp-server`. Chữ và cuộn trang
+nhanh hơn nhiều, nhưng video tốn nhiều băng thông hơn. Muốn trở lại, đổi về `"avc420"`.
+
+Trong mục đó chỉ được có một dòng `codec`. Có hai dòng, hoặc ghi sai giá trị, thì máy chủ không chạy và bạn không vào được từ xa nữa.
 
 ### Từ điện thoại
 
@@ -179,6 +181,7 @@ Dùng ứng dụng **Windows App** của Microsoft (iPhone, Android).
 | Chậm trên 4G/5G | Chạy `tailscale status` trên bi-os lúc đang kết nối. Dòng của điện thoại ghi `relay` nghĩa là dữ liệu đi vòng. Để đi thẳng (`direct`), bật IPv6 trên router ở nhà, hoặc chuyển tiếp cổng UDP 41641 về máy bi-os. Không mở cổng 3389 |
 | Khựng từng lúc trên Wi-Fi | Cắm dây cho máy bi-os, cho điện thoại dùng 5 GHz, thử đặt router ở kênh 44 rồi 149 |
 | Có vệt hoặc mảng sai sau khi cuộn | Thêm `move_parts = false` vào mục `[egfx]` của `~/.config/lamco-rdp-server/config.toml`, rồi chạy `systemctl --user restart app-io.lamco.rdp-server`. Cuộn sẽ nặng hơn |
+| Vào bằng trình duyệt hoặc PC, cuộn trang bị trễ dần | Đổi `flow_control` thành `"count"` ở mục `[egfx]` của `~/.config/lamco-rdp-server/config.toml` (chưa có dòng đó thì thêm), rồi chạy `systemctl --user restart app-io.lamco.rdp-server`. Hình sẽ thưa hơn |
 | Bấm không trúng chỗ mũi tên chỉ | Bấm vài lần vào các góc màn hình, rồi xem cách thiết bị báo vị trí: `journalctl --user-unit=app-io.lamco.rdp-server -b \| grep "client clicked"` |
 
 Xem thêm [lưu ý bảo mật khi dùng RDP](security.md#điều-khiển-từ-xa).

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The remote desktop server as its maker publishes it loses every letter that no key has ("ế" from
-# the keyboard of a phone), puts the pointer in the wrong place unless the screen is at 100%, and
-# can leave a phone with an old picture. Build its released source again with these corrected
+# the keyboard of a phone), puts the pointer in the wrong place unless the screen is at 100%, can
+# leave a phone with an old picture, and tears that of a computer into slanted lines when its width
+# is no multiple of 64. Build its released source again with these corrected
 # (build/patches/lamco.patch), and put that program in place of the original one. The package
 # stays, with its settings window and services, and is held back: an update would undo this.
 #

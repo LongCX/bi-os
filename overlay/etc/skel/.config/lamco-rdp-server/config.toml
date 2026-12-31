@@ -18,13 +18,29 @@ allow_resize = false
 enable_touch = true
 
 [egfx]
+# For clients that take H.264: Windows and browsers, not Microsoft's apps on phones. On its own the
+# server sends AVC444, two pictures in turn for the full colours. Neither kind helps to code the
+# other, so each letter that was typed took 46 kB instead of 5 and left smudges all over the page.
+# In return, red and dark blue text is a little dull now. "progressive" has neither fault, but takes
+# 3 to 8 times as much for video and for whole new pages. A word that the server does not know stops
+# it, and so does a second line of the same name.
+codec = "avc420"
+# Finds what has only moved, when the processor does the coding. Not for AVC444.
+h264_content_mode = "screen"
 # How many pictures may be on their way at most. The server of bi-os sends fewer: it asks the
 # kernel what still waits, and the phone how far it is. Only without that should this be 3,
 # because every picture that waits makes all that follow late.
 max_frames_in_flight = 16
+# H.264 goes to clients far away at the full rate, too, and waits only while their answers are late.
+# "count" goes back to how the maker has it: at most half of the pictures from 20 ms on.
+flow_control = "delay"
 
 [video]
 target_fps = 60
+
+[performance.latency]
+# A letter goes out at once. The other modes hold small changes back, for up to 33 or 100 ms.
+mode = "interactive"
 
 [performance.adaptive_fps]
 # Slowed down by one client, it stayed slow for the next.

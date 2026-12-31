@@ -42,13 +42,39 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
   somebody else wants to be let in. That is often the same phone, which has gone from Wi-Fi to mobile
   data. Until the old connection is gone the newcomer waits, and is not refused at once.
 - A desktop that KDE has dimmed or switched off is woken for whoever signs in, not at the first touch.
+- An H.264 picture that comes while the client is behind waits for its turn. It was dropped, and on a
+  desktop that had gone still the end of a movement was missing for up to five seconds.
 - Nothing is sent while nothing is heard.
 - When another program sets the size of the monitor (display.allow_resize off), a phone may say
   from its first moment that it is turned, and the log says how large its screen is then: for
   bi_rdp/fit.py. The server offered this only to those who came while the desktop was open already.
 - Microsoft's app on the iPhone says every place on a desktop of the size that it asked for, whatever
   size it was given: on 720x1406 instead of 536x1046, clicks landed at three quarters of the way to
-  its arrow. Its places are moved to where they belong, and those told to it the other way round.
+  its arrow. Its places are moved to where they belong, and those told to it the other way round. When it
+  comes back by itself after a break, it asks for the desktop that it had and does not say its own size:
+  that is kept in ~/.local/share/lamco-rdp-server/phones.
+- The rows of a picture are cut to its width before it is made into H.264. A graphics card makes them
+  longer, in whole units of 64 pixels, and the server took what was over for a part of the picture: at
+  a width of 720, 1360 or 3440 the client saw slanted lines, and after a few seconds every picture
+  counted as changed all over. Microsoft's apps on phones were spared, they do not take H.264.
+- Browsers and computers get every H.264 picture however far away they are. The server counted those
+  that were not acknowledged yet, for 30 a second, and left out every other one as soon as that took
+  longer than 17 ms. Now one waits only while the oldest answer is overdue.
+  `egfx.flow_control = "count"` brings the old way back.
+- The bitrate of H.264 comes down to what the network carries as soon as pictures have to wait, and
+  goes up again when none does. The round trip, which decided this before, hardly grows when they
+  are held back in time, so on a slow network the bitrate stayed far too high. A mobile network that
+  only stutters does not bring it down.
+- An H.264 picture that rests makes good what it lacks, in small ones that follow for about a second,
+  and then nothing more is sent. A key frame came every five seconds instead, also with nothing going
+  on: 90 MB an hour, and text was blurrier after each than before. That is for the encoder on the
+  processor. Those of graphics cards go on with key frames, if something has changed since the last.
+- A picture that goes out again no longer takes the pointer along. That could put it back to where it had
+  been, with the shape that it had there.
+- Whoever asks for output again gets a key frame: A browser may have closed its decoder meanwhile, or
+  asks because that has failed.
+- What is on its way in a connection is counted in bytes. Each segment to a gateway on this computer
+  counted as 64 KB, however small it was, and at times that held back every other picture.
 
 --- a/Cargo.lock
 +++ b/Cargo.lock
@@ -2219,9 +2245,19 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
 +}
 --- a/example-config.toml
 +++ b/example-config.toml
-@@ -410,6 +410,8 @@
+@@ -406,10 +406,17 @@
+ zgfx_compression = "never"
+ # Maximum frames in flight before waiting for ACK
+ max_frames_in_flight = 3
++# When an H.264 picture is held back until the client has answered:
++#   "delay" - while the oldest answer is overdue, however many are under way
++#   "count" - by how many are under way; at most half as many reach far clients
++flow_control = "delay"
+ # Frame acknowledgement timeout in ms
  frame_ack_timeout = 5000
- # IDR frame interval for recovery (seconds)
+-# IDR frame interval for recovery (seconds)
++# IDR frame interval for recovery (seconds), if something has changed. None are sent by themselves
++# when the processor codes AVC420: There a picture that rests gets better with each one that follows
  periodic_idr_interval = 5
 +# Clients without H.264 move scrolled pages and dragged windows themselves
 +move_parts = true
@@ -2487,9 +2523,78 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
 +
 +  </interface>
 +</protocol>
+--- a/src/config/mod.rs
++++ b/src/config/mod.rs
+@@ -610,10 +610,17 @@
+         }
+ 
+         match self.egfx.codec.as_str() {
+-            "avc420" | "avc444" | "auto" => {}
++            "avc420" | "avc444" | "auto" | "progressive" => {}
+             _ => anyhow::bail!("Invalid EGFX codec: {}", self.egfx.codec),
+         }
+ 
++        if crate::egfx::flow_controller::FlowRule::from_config(&self.egfx.flow_control).is_none() {
++            anyhow::bail!(
++                "Invalid egfx.flow_control: {} (expected delay or count)",
++                self.egfx.flow_control
++            );
++        }
++
+         if crate::egfx::H264ContentMode::from_config(&self.egfx.h264_content_mode).is_none() {
+             anyhow::bail!(
+                 "Invalid egfx.h264_content_mode: {} (expected screen or camera)",
+@@ -980,6 +987,28 @@
+     }
+ 
+     #[test]
++    fn every_way_to_send_pictures_can_be_chosen() {
++        // "progressive" was understood everywhere but here: Whoever set it had no server any more.
++        let mut config = Config::default_config().unwrap();
++        for codec in ["auto", "avc420", "avc444", "progressive"] {
++            config.egfx.codec = codec.to_string();
++            config.validate().expect(codec);
++        }
++        config.egfx.codec = "h264".to_string();
++        assert!(config.validate().is_err());
++    }
++
++    #[test]
++    fn pictures_are_held_back_by_delay_or_by_count() {
++        let mut config = Config::default_config().unwrap();
++        assert_eq!(config.egfx.flow_control, "delay");
++        config.egfx.flow_control = "count".to_string();
++        config.validate().expect("the way it was");
++        config.egfx.flow_control = "none".to_string();
++        assert!(config.validate().is_err());
++    }
++
++    #[test]
+     fn pam_is_rejected_with_hybrid_security() {
+         let mut config = Config::default_config().unwrap();
+         config.security.security_mode = "hybrid".to_string();
 --- a/src/config/types.rs
 +++ b/src/config/types.rs
-@@ -1128,10 +1128,18 @@
+@@ -1118,20 +1118,37 @@
+     /// Maximum frames in flight before backpressure
+     pub max_frames_in_flight: u32,
+ 
++    /// When an H.264 picture is held back until the client has answered: "delay" or "count".
++    /// - "delay": while the oldest answer is overdue, however many pictures are under way. A far
++    ///   client gets 60 a second then, and what waits on a slow network stays short.
++    /// - "count": by how many are under way, as before. That halves them beyond a round trip of 17
++    ///   ms.
++    #[serde(default = "default_flow_control")]
++    pub flow_control: String,
++
+     /// Frame acknowledgment timeout (ms)
+     pub frame_ack_timeout: u64,
+ 
+     /// Periodic IDR keyframe interval in seconds (0 = disabled)
+     /// Forces a full IDR keyframe at regular intervals to clear accumulated artifacts.
+     /// Recommended: 5-10 seconds for VDI, 2-3 for unreliable networks.
++    /// AVC420 from the processor has none: See `Roughness` in the encoder engine.
+     /// Default: 5 seconds
      #[serde(default = "default_periodic_idr_interval")]
      pub periodic_idr_interval: u32,
  
@@ -2509,7 +2614,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
      pub codec: String,
  
      /// OpenH264 content tuning: "camera" (default) or "screen".
-@@ -1248,6 +1256,10 @@
+@@ -1248,6 +1265,14 @@
      5 // 5 seconds - clears artifacts regularly without excessive bandwidth
  }
  
@@ -2517,11 +2622,18 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
 +    true
 +}
 +
++fn default_flow_control() -> String {
++    "delay".to_string()
++}
++
  fn default_h264_content_mode() -> String {
      "camera".to_string()
  }
-@@ -1274,6 +1286,7 @@
+@@ -1272,8 +1297,10 @@
+             h264_bitrate: 5000,
+             zgfx_compression: "never".to_string(),
              max_frames_in_flight: 3,
++            flow_control: default_flow_control(),
              frame_ack_timeout: 5000,
              periodic_idr_interval: 5, // Force IDR every 5 seconds to clear artifacts
 +            move_parts: true,
@@ -3257,7 +3369,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
 +}
 --- /dev/null
 +++ b/src/runtime/clients_desktop.rs
-@@ -0,0 +1,196 @@
+@@ -0,0 +1,395 @@
 +//! On how large a desktop the client says its places.
 +//!
 +//! The iPhone app of Microsoft asks for a size when it connects, and again when its screen changes.
@@ -3265,12 +3377,34 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
 +//! on a desktop of 720x1406, a phone that had asked for 536x1046 clicked at three quarters of the way
 +//! to where it drew the arrow. Pulled past an edge, it says places beyond that size as well.
 +//! Clients of other systems go by the size that they are given.
++//!
++//! When its connection breaks, that app comes back by itself. Then it asks for the desktop that it had, and
++//! goes on counting on its own size without saying it, unless it is turned: 720x1406 asked for, 660x1288
++//! meant, and clicks at the lower edge landed 9 % too high. So the size that an iPhone counts on is written
++//! down beside that of the desktop that it was given. In a file, because the connection also breaks when
++//! this server is started again.
 +
-+use std::sync::Mutex;
++use std::{
++    io,
++    path::{Path, PathBuf},
++    sync::Mutex,
++};
 +
 +use super::client_system::System;
 +
 +type Size = (u32, u32);
++
++/// A desktop that an iPhone was given, and the size that it counted on.
++type Note = (Size, Size);
++
++/// How many are kept. A phone makes two, upright and sideways, and two more where the network is fast.
++const NOTES: usize = 8;
++
++fn fits((width, height): Size) -> bool {
++    [width, height]
++        .iter()
++        .all(|side| (1..=0x7fff).contains(side))
++}
 +
 +/// What the clients have said about themselves. Strangers knock too, while somebody is served.
 +struct Clients {
@@ -3281,6 +3415,11 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
 +    /// before the client says what it runs on: then that is settled when it does.
 +    served: Option<Size>,
 +    serves: Option<System>,
++    /// The served one has told how large its screen is, after its first message.
++    said: bool,
++    /// What iPhones counted on before, the latest first.
++    earlier: Vec<Note>,
++    recalled: bool,
 +}
 +
 +impl Clients {
@@ -3290,12 +3429,14 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
 +            knocks_on: None,
 +            served: None,
 +            serves: None,
++            said: false,
++            earlier: Vec::new(),
++            recalled: false,
 +        }
 +    }
 +
 +    fn knocked(&mut self, size: Size) {
-+        let fits = |side: u32| (1..=0x7fff).contains(&side);
-+        self.knocked = Some(size).filter(|size| fits(size.0) && fits(size.1));
++        self.knocked = Some(size).filter(|&size| fits(size));
 +        self.knocks_on = None;
 +    }
 +
@@ -3308,29 +3449,110 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
 +
 +    fn signed_in(&mut self) {
 +        (self.served, self.serves) = (self.knocked, self.knocks_on);
++        self.said = false;
 +    }
 +
 +    fn asked(&mut self, size: Size) {
 +        if self.served.is_some() {
 +            self.served = Some(size);
++            self.said = true;
 +        }
 +    }
 +
++    /// What an iPhone counts on that asks for this size in its first message.
++    fn meant(&self, asked: Size) -> Size {
++        self.earlier
++            .iter()
++            .find(|(given, _)| *given == asked)
++            .map_or(asked, |(_, counted_on)| *counted_on)
++    }
++
 +    fn served(&self) -> Option<Size> {
-+        self.served.filter(|_| self.serves == Some(System::Ios))
++        let size = self.served.filter(|_| self.serves == Some(System::Ios))?;
++        Some(if self.said { size } else { self.meant(size) })
 +    }
 +
 +    fn at_the_door(&self) -> Option<Size> {
-+        self.knocked.filter(|_| self.knocks_on == Some(System::Ios))
++        let size = self
++            .knocked
++            .filter(|_| self.knocks_on == Some(System::Ios))?;
++        Some(self.meant(size))
 +    }
++
++    /// The served one has a desktop of this size. True when that is something new to write down.
++    fn given(&mut self, desktop: Size) -> bool {
++        let Some(counts_on) = self.served() else {
++            return false;
++        };
++        // While a phone is being turned, its desktop has the other shape for a moment
++        let (one, other) = (
++            u64::from(counts_on.0) * u64::from(desktop.1),
++            u64::from(desktop.0) * u64::from(counts_on.1),
++        );
++        let note = (desktop, counts_on);
++        if counts_on == desktop || one.abs_diff(other) * 50 > one || self.earlier.contains(&note) {
++            return false;
++        }
++        self.earlier.retain(|(given, _)| *given != desktop);
++        self.earlier.insert(0, note);
++        self.earlier.truncate(NOTES);
++        true
++    }
++}
++
++/// A line for each: `720x1406=660x1288`.
++fn written(notes: &[Note]) -> String {
++    notes
++        .iter()
++        .map(|((given_w, given_h), (w, h))| format!("{given_w}x{given_h}={w}x{h}\n"))
++        .collect()
++}
++
++fn read(text: &str) -> Vec<Note> {
++    let size = |text: &str| {
++        let (width, height) = text.split_once('x')?;
++        Some((width.parse().ok()?, height.parse().ok()?)).filter(|&size| fits(size))
++    };
++    text.lines()
++        .filter_map(|line| {
++            let (given, counted_on) = line.split_once('=')?;
++            Some((size(given)?, size(counted_on)?))
++        })
++        .take(NOTES)
++        .collect()
++}
++
++fn file() -> Option<PathBuf> {
++    if cfg!(test) {
++        return None;
++    }
++    Some(dirs::data_local_dir()?.join("lamco-rdp-server/phones"))
++}
++
++fn keep(file: &Path, text: &str) -> io::Result<()> {
++    if let Some(folder) = file.parent() {
++        std::fs::create_dir_all(folder)?;
++    }
++    let partial = file.with_extension("new");
++    std::fs::write(&partial, text)?;
++    std::fs::rename(&partial, file)
 +}
 +
 +static CLIENTS: Mutex<Clients> = Mutex::new(Clients::new());
 +
 +fn clients() -> std::sync::MutexGuard<'static, Clients> {
-+    CLIENTS
++    let mut clients = CLIENTS
 +        .lock()
-+        .unwrap_or_else(std::sync::PoisonError::into_inner)
++        .unwrap_or_else(std::sync::PoisonError::into_inner);
++    if !clients.recalled {
++        clients.recalled = true;
++        // Nothing may be logged here: `knocked` and `runs_on` are called by a layer of the log
++        clients.earlier = file()
++            .and_then(|file| std::fs::read_to_string(file).ok())
++            .map(|text| read(&text))
++            .unwrap_or_default();
++    }
++    clients
 +}
 +
 +/// Somebody connects, and asks for a desktop of this size.
@@ -3351,6 +3573,21 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
 +/// The served client's screen has another size now.
 +pub fn asked(width: u32, height: u32) {
 +    clients().asked((width, height));
++}
++
++/// The served client has a desktop of this size.
++pub fn given(desktop: (u32, u32)) {
++    let mut clients = clients();
++    if !clients.given(desktop) {
++        return;
++    }
++    let text = written(&clients.earlier);
++    drop(clients);
++    if let Some(file) = file()
++        && let Err(error) = keep(&file, &text)
++    {
++        tracing::warn!("{} can't be written: {error}", file.display());
++    }
 +}
 +
 +/// The size that the served client counts on, if that is not simply the desktop's.
@@ -3397,6 +3634,80 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
 +        assert_eq!(late.served(), ASKED);
 +        late.asked((1046, 536));
 +        assert_eq!(late.served(), Some((1046, 536)));
++    }
++
++    #[test]
++    fn an_iphone_that_comes_back_by_itself_counts_as_before() {
++        // From the log of a real one, whose server was restarted while it was connected
++        const PHONE: Size = (660, 1288);
++        const GIVEN: Size = (720, 1406);
++        let mut before = Clients::new();
++        before.knocked(PHONE);
++        before.signed_in();
++        before.runs_on(System::Ios);
++        assert!(before.given(GIVEN), "there is something to write down");
++        assert!(!before.given(GIVEN), "once is enough");
++
++        // Now it asks for the desktop that it had, and does not say its own size again
++        let mut after = Clients::new();
++        after.earlier = read(&written(&before.earlier));
++        after.knocked(GIVEN);
++        after.runs_on(System::Ios);
++        assert_eq!(after.at_the_door(), Some(PHONE));
++        after.signed_in();
++        assert_eq!(after.served(), Some(PHONE));
++        // A click on the bar at the lower edge had landed above it
++        assert_eq!(moved((183, 1271), after.served(), GIVEN), (200, 1387));
++        assert!(!after.given(GIVEN));
++
++        // What it says itself counts
++        after.asked((1288, 660));
++        assert_eq!(after.served(), Some((1288, 660)));
++        after.asked(GIVEN);
++        assert_eq!(after.served(), Some(GIVEN));
++    }
++
++    #[test]
++    fn nothing_is_learned_from_a_phone_that_is_being_turned_or_from_a_computer() {
++        let mut phone = Clients::new();
++        phone.knocked((660, 1288));
++        phone.runs_on(System::Ios);
++        phone.signed_in();
++        phone.asked((1288, 660)); // the desktop follows a moment later
++        assert!(!phone.given((720, 1406)));
++        assert!(phone.given((1406, 720)));
++
++        let mut computer = Clients::new();
++        computer.earlier = phone.earlier;
++        computer.knocked((1406, 720));
++        computer.runs_on(System::Other);
++        computer.signed_in();
++        assert_eq!(computer.served(), None);
++        assert!(!computer.given((1920, 984)));
++    }
++
++    #[test]
++    fn of_two_phones_with_one_desktop_the_last_counts_and_the_list_stays_short() {
++        let mut clients = Clients::new();
++        for wide in 0..20 {
++            clients.knocked((600 + wide, 1200 + 2 * wide));
++            clients.runs_on(System::Ios);
++            clients.signed_in();
++            assert!(clients.given((720, 1440)));
++            assert!(clients.given((1000 + wide, 2000 + 2 * wide)));
++        }
++        clients.knocked((720, 1440));
++        clients.runs_on(System::Ios);
++        assert_eq!(clients.at_the_door(), Some((619, 1238)));
++        assert!(clients.earlier.len() <= 8);
++    }
++
++    #[test]
++    fn a_damaged_note_is_no_note() {
++        for text in ["", "720x1406", "720x1406=660", "a=b", "0x0=1x1\n", "720x1406=99999999999x1"] {
++            assert!(read(text).is_empty(), "{text}");
++        }
++        assert_eq!(read("x\n720x1406=660x1288\n"), [((720, 1406), (660, 1288))]);
 +    }
 +
 +    #[test]
@@ -3526,7 +3837,22 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
      },
      input::MonitorInfo as InputMonitorInfo,
      performance::{AdaptiveFpsController, EncodingDecision, LatencyGovernor, LatencyMode},
-@@ -925,6 +925,8 @@
+@@ -436,6 +436,14 @@
+         }
+     }
+ 
++    /// The same picture once more would look better.
++    fn is_rough(&self) -> bool {
++        match self {
++            VideoEncoder::Avc420(encoder) => encoder.is_rough(),
++            VideoEncoder::Avc444(_) => false,
++        }
++    }
++
+     /// Milliseconds since the last IDR was emitted.
+     fn ms_since_last_idr(&self) -> u64 {
+         match self {
+@@ -925,6 +933,8 @@
  /// surface and must be reset whenever that surface is made afresh.
  struct NoH264State {
      progressive: Option<ProgressiveFrameEncoder>,
@@ -3535,7 +3861,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
      regions: RegionTracker,
      /// Time spent encoding since the display loop last took it. Without it the loop's
      /// slow-iteration report counted a 60 ms RemoteFX Progressive encode as a stall with
-@@ -933,9 +935,10 @@
+@@ -933,9 +943,10 @@
  }
  
  impl NoH264State {
@@ -3547,16 +3873,16 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
              regions: RegionTracker::new(tile_size, track_damage),
              encode_time: std::time::Duration::ZERO,
          }
-@@ -1118,6 +1121,80 @@
+@@ -1118,6 +1129,86 @@
      }
  }
  
-+/// Tells when the picture rests, so that tiles that could be better are sent again. In between
-+/// pictures of motion they would only be in the way.
++/// Tells when the picture rests, so that tiles that could be better are sent again, or all of it as
++/// H.264. In between pictures of motion they would only be in the way.
 +#[derive(Debug)]
 +struct Rest {
 +    last_picture: std::time::Instant,
-+    refining: bool,
++    refined: u32,
 +}
 +
 +impl Rest {
@@ -3568,7 +3894,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
 +    fn new(now: std::time::Instant) -> Self {
 +        Self {
 +            last_picture: now,
-+            refining: false,
++            refined: 0,
 +        }
 +    }
 +
@@ -3579,7 +3905,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
 +
 +    /// How long to wait for a new picture before the next one that makes good.
 +    fn wait(&self, now: std::time::Instant) -> std::time::Duration {
-+        if self.refining {
++        if self.refined > 0 {
 +            Self::PAUSE
 +        } else {
 +            Self::BEGINS.saturating_sub(now.saturating_duration_since(self.last_picture))
@@ -3587,7 +3913,13 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
 +    }
 +
 +    fn refine(&mut self) {
-+        self.refining = true;
++        self.refined += 1;
++    }
++
++    /// H.264 is as good as it gets by now, even if the encoder should never come to an end. A
++    /// desktop that rests must not use up somebody's mobile data.
++    fn was_long_enough(&self) -> bool {
++        self.refined >= 300
 +    }
 +}
 +
@@ -3628,7 +3960,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
  /// Sends `frame` to an EGFX client that gets no H.264: its changed tiles as
  /// RemoteFX Progressive when the client decodes that (EGFX 8.1 and later),
  /// otherwise the changed part of the frame as Planar or raw pixels.
-@@ -1129,6 +1206,7 @@
+@@ -1129,6 +1220,7 @@
  ) -> Result<NoH264Frame, NoH264Failure> {
      let NoH264State {
          progressive,
@@ -3636,7 +3968,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
          regions,
          encode_time,
      } = state;
-@@ -1142,6 +1220,9 @@
+@@ -1142,6 +1234,9 @@
          }
          _ => None,
      };
@@ -3646,7 +3978,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
      let Some(tile_order) = order.filter(|_| sender.takes_progressive()) else {
          return send_changed_pixels(
              sender,
-@@ -1160,23 +1241,39 @@
+@@ -1160,23 +1255,39 @@
          Some(encoder) if encoder.size() == size => encoder,
          _ => progressive.insert(ProgressiveFrameEncoder::new(size.0, size.1)),
      };
@@ -3692,7 +4024,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
      Ok(NoH264Frame::Sent(frame_id))
  }
  
-@@ -1212,6 +1309,7 @@
+@@ -1212,6 +1323,7 @@
          service_registry: Arc<ServiceRegistry>,
          client_active: Arc<std::sync::atomic::AtomicBool>,
      ) -> Self {
@@ -3700,7 +4032,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
          let size = Arc::new(RwLock::new(DesktopSize {
              width: initial_width,
              height: initial_height,
-@@ -1311,8 +1409,11 @@
+@@ -1311,8 +1423,11 @@
              compositor_scale: parking_lot::RwLock::new(None),
              direct_channel_mode: Arc::default(),
              // Nothing to offer until there is a capture: A layout asked for now couldn't be
@@ -3714,7 +4046,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
              use_dmabuf: Arc::default(),
              #[cfg(feature = "wayland")]
              wayland_observers: WaylandObservers::default(),
-@@ -1821,6 +1922,7 @@
+@@ -1821,6 +1936,7 @@
      }
  
      pub fn set_offers_display_control(&self, offer: bool) {
@@ -3722,7 +4054,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
          self.offers_display_control
              .store(offer, std::sync::atomic::Ordering::Relaxed);
      }
-@@ -1895,6 +1997,13 @@
+@@ -1895,6 +2011,13 @@
          }
      }
  
@@ -3736,7 +4068,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
      /// Signal that the client has disconnected.
      ///
      /// The pipeline loop checks `client_active` and skips encoding/sending when
-@@ -2908,6 +3017,14 @@
+@@ -2908,6 +3031,14 @@
          }
      }
  
@@ -3751,7 +4083,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
      /// Whether the client moved or clicked its pointer within
      /// `CLIENT_POINTER_QUIET`. Such a client draws the cursor itself, so a
      /// PointerPosition echo of its own motion arrives late and drags the
-@@ -3001,10 +3118,7 @@
+@@ -3001,10 +3132,7 @@
                  {
                      continue;
                  }
@@ -3763,7 +4095,22 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
                  let sender = self.get_update_sender();
                  let sender = sender.lock().await;
                  if let Err(e) = sender.send(DisplayUpdate::PointerPosition(position)).await {
-@@ -3305,6 +3419,7 @@
+@@ -3199,12 +3327,14 @@
+         // Center bitrate adaptation on the encoder's actually-configured base
+         // bitrate rather than EncodingAdaptationConfig's generic default.
+         adaptation_config.base_bitrate_kbps = self.config.egfx.h264_bitrate;
++        let by_waits = self.config.egfx.flow_control == "delay";
+         let mut encoding_adaptation = self.egfx_snapshot.read().await.as_ref().map(|snapshot| {
+             crate::performance::EncodingAdaptation::new(
+                 adaptation_config.clone(),
+                 Arc::clone(snapshot),
+             )
+             .with_frame_rate(self.config.video.target_fps)
++            .by_waits(by_waits)
+         });
+         // Filters the raw NetworkAutoDetect bandwidth sample before it
+         // reaches `encoding_adaptation`'s AIMD ceiling — see
+@@ -3305,6 +3435,7 @@
          let mut no_h264 = NoH264State::new(
              self.config.damage_tracking.tile_size,
              self.config.damage_tracking.enabled,
@@ -3771,7 +4118,17 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
          );
          let mut egfx_sender: Option<EgfxFrameSender> = None;
          // AVC444 vs AVC420 determined by VideoEncoder enum variant match, not a flag
-@@ -3493,6 +3608,7 @@
+@@ -3335,6 +3466,9 @@
+         // wlr-screencopy with DRIVER mode). The cache becomes the universal fallback.
+         // See: shared/strategy/FRAME-DELIVERY-DECISION.md
+         let mut cached_frame: Option<crate::pipewire::VideoFrame> = None;
++        // Its pointer has been passed on. When the frame goes out again that may long be somewhere
++        // else, with another shape.
++        let mut cached_pointer_told = false;
+ 
+         // === DAMAGE DETECTION (Config-controlled) ===
+         // Detects changed screen regions to skip unchanged frames (90%+ bandwidth reduction for static content)
+@@ -3493,6 +3627,7 @@
          // gone still nothing else would ever carry it; it sits in cached_frame
          // and is re-offered at the next open pacing slot.
          let mut paced_frame_pending = false;
@@ -3779,7 +4136,15 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
          // Damage of a frame held back after detection. Pixel-diff moves its
          // reference to every frame it examines, so when that frame is then
          // held back (governor, backpressure, encoder skip) its re-offer
-@@ -4276,9 +4392,16 @@
+@@ -3680,6 +3815,7 @@
+                                 Arc::clone(snapshot),
+                             )
+                             .with_frame_rate(self.config.video.target_fps)
++                            .by_waits(by_waits)
+                         });
+                 } else if link_on_bitmaps {
+                     egfx_gate_bypassed = true;
+@@ -4276,9 +4412,16 @@
                  .read()
                  .as_ref()
                  .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed));
@@ -3796,7 +4161,18 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
                  std::time::Instant::now(),
              ) {
                  pipeline_decisions::OutputSuppressionChange::Engaged => {
-@@ -4405,7 +4528,14 @@
+@@ -4286,6 +4429,10 @@
+                 }
+                 pipeline_decisions::OutputSuppressionChange::Released => {
+                     info!("Client asked for output again: Sending a full picture");
++                    // A browser may have closed its decoder meanwhile. That needs a key frame.
++                    if let Some(encoder) = video_encoder.as_mut() {
++                        encoder.request_idr();
++                    }
+                     force_first_frame = true;
+                     paced_frame_pending = true;
+                 }
+@@ -4405,7 +4552,14 @@
                  // (damage regions in particular are stale slot contents rather
                  // than a fresh claim), so encoding it puts garbage on the wire.
                  // Drop it here and let the None path handle the resulting gap.
@@ -3812,7 +4188,15 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
                  // A compositor attaches the cursor bitmap only when the shape changes, and
                  // the frame it rides on may never reach process_cursor_update: Frames taken
                  // before a client connects, corrupted ones and paced ones are dropped below.
-@@ -5245,6 +5375,47 @@
+@@ -4501,6 +4655,7 @@
+                     // Always cache the latest frame for replay on EGFX init.
+                     // Clone is cheap: VideoFrame.data is Arc<Vec<u8>>.
+                     cached_frame = Some(f.clone());
++                    cached_pointer_told = false;
+                     last_frame_time = std::time::Instant::now();
+ 
+                     // Track PTS intervals for heartbeat diagnostics
+@@ -5245,6 +5400,50 @@
                          // the client isn't shown.
                          replay.meta.cursor = None;
                          replay
@@ -3836,13 +4220,16 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
 +                    } else if client_waiting
 +                        && !paced_frame_pending
 +                        && !needs_init
-+                        && no_h264
++                        && !output_suppression.holds_frames()
++                        && (no_h264
 +                            .progressive
 +                            .as_ref()
 +                            .is_some_and(ProgressiveFrameEncoder::has_rough)
++                            || !rest.was_long_enough()
++                                && video_encoder.as_ref().is_some_and(VideoEncoder::is_rough))
 +                    {
-+                        // The client could have some tiles better than it does. Once
-+                        // nothing new has come for a moment, they are sent again.
++                        // The client could have some tiles better than it does, or all of an H.264
++                        // picture. Once nothing new has come for a moment, they are sent again.
 +                        let wait = rest.wait(std::time::Instant::now());
 +                        match tokio::time::timeout(wait, frame_rx.recv()).await {
 +                            Ok(Some(frame)) => pending_frame = Some(frame),
@@ -3860,7 +4247,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
                      } else if let Some(cached) = replayable
                          && client_waiting
                          && paced_frame_pending
-@@ -5252,7 +5423,9 @@
+@@ -5252,7 +5451,9 @@
                          // Asked here rather than below: the gate spends its slot
                          // when it says yes, and cloning a frame only to have it
                          // paced out again would copy megabytes every millisecond.
@@ -3871,7 +4258,20 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
                              adaptive_fps.should_capture_frame()
                          } else {
                              frame_regulator.should_send_frame()
-@@ -5314,8 +5487,12 @@
+@@ -5260,7 +5461,11 @@
+                     {
+                         trace!("Re-offering held-back frame {}", cached.frame_id);
+                         reoffered_paced = true;
+-                        cached.clone()
++                        let mut replay = cached.clone();
++                        if cached_pointer_told {
++                            replay.meta.cursor = None;
++                        }
++                        replay
+                     } else if !client_waiting {
+                         // Nothing to send to anyone: park on the channel instead of
+                         // waking every 5 ms. A client connecting without a new frame
+@@ -5314,8 +5519,12 @@
                  last_iter_start = std::time::Instant::now();
                  continue;
              }
@@ -3884,7 +4284,165 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
                  || if adaptive_fps_enabled {
                      adaptive_fps.should_capture_frame()
                  } else {
-@@ -7149,6 +7326,13 @@
+@@ -5587,6 +5796,7 @@
+             handler
+                 .process_cursor_update(frame.meta.cursor.clone(), frame.monitor_index)
+                 .await;
++            cached_pointer_told = true;
+ 
+             frames_sent += 1;
+             let elapsed_since_log = last_processing_log.elapsed();
+@@ -5715,7 +5925,11 @@
+             //
+             // Cooldown prevents flapping: after a stress-triggered IDR,
+             // we wait stress_cooldown_ms before evaluating again.
+-            if video_encoder.is_some() {
++            //
++            // Not where pictures are held back by delay: Whatever waits there does so before it is
++            // encoded, which breaks no chain, and a key frame is the last thing a full network
++            // needs.
++            if video_encoder.is_some() && !by_waits {
+                 let now = std::time::Instant::now();
+                 let window_elapsed_ms = now.duration_since(stress_window_start).as_millis() as u64;
+                 if window_elapsed_ms >= stress_window_ms {
+@@ -6313,15 +6527,19 @@
+                     // (or a dropped ack) freezes the session permanently.
+                     let ack_timeout =
+                         std::time::Duration::from_millis(handler.config.egfx.frame_ack_timeout);
+-                    let (recovered_ms, throttle) = handler
++                    let (recovered_ms, throttle, carried) = handler
+                         .gfx_handler_state
+                         .as_ref()
+                         .and_then(|s| {
+                             s.flow_controller.lock().ok().map(|mut fc| {
+-                                (fc.check_ack_timeout(ack_timeout), fc.should_throttle())
++                                (
++                                    fc.check_ack_timeout(ack_timeout),
++                                    fc.should_throttle(),
++                                    fc.carried_kbps(std::time::Instant::now()),
++                                )
+                             })
+                         })
+-                        .unwrap_or((None, false));
++                        .unwrap_or((None, false, 0));
+                     if let Some(stalled_ms) = recovered_ms {
+                         warn!(
+                             stalled_ms,
+@@ -6334,6 +6552,9 @@
+                                 .report(crate::health::HealthEvent::VideoAckStalled { stalled_ms });
+                         }
+                     }
++                    if let Some(ref mut adapt) = encoding_adaptation {
++                        adapt.picture(throttle, carried);
++                    }
+                     if throttle {
+                         frames_dropped += 1;
+                         frame_drops.record(FrameDropReason::AckStallThrottle);
+@@ -6350,6 +6571,10 @@
+                                  (waiting for client to drain unacked frames)"
+                             );
+                         }
++                        // The picture goes out once the client has caught up. On a desktop that has gone
++                        // still, nothing else would bring the last one of a movement before the next key
++                        // frame.
++                        paced_frame_pending = true;
+                         continue;
+                     }
+ 
+@@ -6361,6 +6586,10 @@
+                         self.config.video.target_fps,
+                     );
+ 
++                    // From here on every row is taken for exactly as long as the picture is wide: by the
++                    // search for what has changed, by the padding and by the encoders.
++                    leave_out_row_ends(&mut frame);
++
+                     // Extract CPU-resident pixel data.
+                     // DMA-BUF passthrough frames (future) will take a different path
+                     // through the hardware encoder directly.
+@@ -6558,7 +6787,12 @@
+                         frame.height,
+                     );
+ 
+-                    if let Some(interval) = idle_capture_interval {
++                    // A picture that goes out again only to look better does not come from the
++                    // desktop. Taken for one more in which nothing has changed, eight of them had
++                    // frames declined that KWin, which sends only changes, does not send twice.
++                    if let Some(interval) = idle_capture_interval
++                        && !(reoffered_paced && damage_regions.is_empty())
++                    {
+                         let cursor = frame
+                             .meta
+                             .cursor
+@@ -6642,7 +6876,8 @@
+                     let refresh_due = multicodec.as_ref().is_some_and(|engine| {
+                         engine.refresh_due(std::time::Instant::now(), multicodec_rtt(&handler))
+                     }) || encoder.aux_refresh_pending()
+-                        || (damage_regions.is_empty() && encoder.chroma_refresh_pending());
++                        || (damage_regions.is_empty() && encoder.chroma_refresh_pending())
++                        || (reoffered_paced && encoder.is_rough());
+ 
+                     // Bypass latency governor for forced frames (init IDR, periodic IDR).
+                     // The governor may skip based on timing, but forced frames MUST be sent
+@@ -6930,7 +7165,7 @@
+                                 if let Some(ref s) = handler.gfx_handler_state
+                                     && let Ok(mut fc) = s.flow_controller.lock()
+                                 {
+-                                    fc.unack_frame(frame_id, 1);
++                                    fc.sent(frame_id, h264.as_ref().map_or(0, Vec::len), now);
+                                 }
+                                 if engine.refresh_due(now, rtt) {
+                                     paced_frame_pending = true;
+@@ -6992,7 +7227,14 @@
+                     match encode_result {
+                         Ok(Some(encoded_frame)) => {
+                             encode_failures.succeeded();
+-                            let (send_result, sent_keyframe) = match encoded_frame {
++                            let bytes = match &encoded_frame {
++                                EncodedVideoFrame::Single { data, .. } => data.len(),
++                                EncodedVideoFrame::Dual { main, aux, .. } => {
++                                    main.len() + aux.as_ref().map_or(0, Vec::len)
++                                }
++                                EncodedVideoFrame::ChromaOnly { aux } => aux.len(),
++                            };
++                            let (send_result, _) = match encoded_frame {
+                                 EncodedVideoFrame::Single { data, is_keyframe } => (
+                                     sender
+                                         .send_frame_with_regions(
+@@ -7039,7 +7281,7 @@
+                             };
+ 
+                             match send_result {
+-                                Ok(_frame_id) => {
++                                Ok(frame_id) => {
+                                     egfx_frames_sent += 1;
+                                     if encoder.aux_refresh_pending()
+                                         || encoder.chroma_refresh_pending()
+@@ -7059,19 +7301,14 @@
+                                     if let Some(ref s) = handler.gfx_handler_state
+                                         && let Ok(mut fc) = s.flow_controller.lock()
+                                     {
+-                                        fc.unack_frame(_frame_id, 1);
++                                        fc.sent(frame_id, bytes, std::time::Instant::now());
+                                     }
+                                     continue; // Frame sent via EGFX, skip the bitmap path
+                                 }
+                                 Err(e) => {
+-                                    // An encoded IDR that never reaches the client can't clear
+-                                    // the artifacts it was meant to clear, and the periodic-IDR
+-                                    // timer has already moved on (should_force_idr resets it at
+-                                    // request time, not confirm time) — re-arm the request so
+-                                    // the next successful send is still a keyframe.
+-                                    if sent_keyframe {
+-                                        encoder.request_idr();
+-                                    }
++                                    // The encoder counts on the client having this picture, and no
++                                    // periodic key frame may come to put that right.
++                                    encoder.request_idr();
+ 
+                                     // CRITICAL: Once EGFX is active, NEVER fall back to bitmaps!
+                                     // Mixing codecs causes display conflicts - EGFX surface invisible.
+@@ -7149,6 +7386,13 @@
                          frame_drops.record(FrameDropReason::DmaBufUnsupported);
                          continue;
                      };
@@ -3898,7 +4456,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
                      let sent = send_frame_without_h264(sender, &mut no_h264, &frame, pixels).await;
                      iter_encode_time += std::mem::take(&mut no_h264.encode_time);
                      match sent {
-@@ -7169,6 +7353,7 @@
+@@ -7169,6 +7413,7 @@
                          Ok(NoH264Frame::Unchanged) => {}
                          Err(e) => {
                              debug!("EGFX frame without H.264 not sent: {e}");
@@ -3906,7 +4464,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
                              frames_dropped += 1;
                              frame_drops.record(match e {
                                  NoH264Failure::Encode(_) => FrameDropReason::EncodeError,
-@@ -7202,6 +7387,13 @@
+@@ -7202,6 +7447,13 @@
                          frame_drops.record(FrameDropReason::DmaBufUnsupported);
                          continue;
                      };
@@ -3920,7 +4478,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
                      let sent = send_frame_without_h264(sender, &mut no_h264, &frame, pixels).await;
                      iter_encode_time += std::mem::take(&mut no_h264.encode_time);
                      match sent {
-@@ -7222,6 +7414,7 @@
+@@ -7222,6 +7474,7 @@
                          Ok(NoH264Frame::Unchanged) => {}
                          Err(e) => {
                              debug!("EGFX frame for a client without AVC not sent: {e}");
@@ -3928,7 +4486,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
                              frames_dropped += 1;
                              frame_drops.record(match e {
                                  NoH264Failure::Encode(_) => FrameDropReason::EncodeError,
-@@ -7432,6 +7625,13 @@
+@@ -7432,6 +7685,13 @@
                      s.needs_android_pointer_updates
                          .load(std::sync::atomic::Ordering::Acquire)
                  });
@@ -3942,7 +4500,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
                  match pointer.into_display_update(cache_index, needs_top_down_rows) {
                      crate::cursor::WireDisplayUpdate::Rgba(p) => DisplayUpdate::RGBAPointer(p),
                      crate::cursor::WireDisplayUpdate::Large(p) => DisplayUpdate::LargePointer(p),
-@@ -7619,8 +7819,20 @@
+@@ -7619,8 +7879,20 @@
              let offset = self.stream_offset_for(monitor_index);
              let global_x = f64::from(cursor.position.0 + offset.0);
              let global_y = f64::from(cursor.position.1 + offset.1);
@@ -3965,7 +4523,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
                  Err(e) => {
                      debug!("Cursor position transform failed, keeping last known position: {e}");
                  }
-@@ -7648,10 +7860,7 @@
+@@ -7648,10 +7920,7 @@
              && !self.client_driving_pointer().await
              && strategy.position_changed((render_x as u16, render_y as u16))
          {
@@ -3977,7 +4535,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
              let sender = sender.lock().await;
              if let Err(e) = sender.send(DisplayUpdate::PointerPosition(position)).await {
                  debug!("Failed to send cursor position update: {e}");
-@@ -7659,6 +7868,29 @@
+@@ -7659,6 +7928,29 @@
          }
      }
  
@@ -4007,7 +4565,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
      /// Convert our BitmapUpdate format to IronRDP's BitmapUpdate format
      async fn convert_to_iron_format(
          &self,
-@@ -7951,6 +8183,16 @@
+@@ -7951,6 +8243,16 @@
              debug!("Ignoring resize request before login");
              return;
          }
@@ -4024,7 +4582,33 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
  
          // Gate: config allow_resize (applies to the whole request)
          if !self.config.display.allow_resize {
-@@ -8633,6 +8875,89 @@
+@@ -8309,6 +8611,25 @@
+     }
+ }
+ 
++/// Takes out what the rows of a picture have beyond its width: Graphics cards make rows of whole units,
++/// of 64 pixels on AMD. A picture without such ends stays as it is, and so does one that is still on the card.
++fn leave_out_row_ends(frame: &mut VideoFrame) {
++    let lamco_pipewire::FrameBuffer::Memory(data) = &frame.buffer else {
++        return;
++    };
++    let (row, height) = (frame.width as usize * 4, frame.height as usize);
++    let stride = frame.stride as usize;
++    if stride <= row || data.len() < stride * height {
++        return;
++    }
++    let mut rows = Vec::with_capacity(row * height);
++    for line in data.chunks_exact(stride).take(height) {
++        rows.extend_from_slice(&line[..row]);
++    }
++    frame.buffer = lamco_pipewire::FrameBuffer::Memory(std::sync::Arc::new(rows));
++    frame.stride = frame.width * 4;
++}
++
+ /// Reverse row order in-place.
+ fn flip_vertical(data: &mut [u8], _width: u32, height: u32, stride: u32) {
+     let stride = stride as usize;
+@@ -8633,6 +8954,89 @@
          VideoFrame::new(1, 4, 4, 16, lamco_pipewire::PixelFormat::BGRx, stream_id)
      }
  
@@ -4114,6 +4698,72 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
      #[test]
      fn frame_routes_follow_a_rebound_stream() {
          let routes = FrameRoutes::default();
+@@ -8676,6 +9080,65 @@
+     }
+ 
+     #[test]
++    fn rows_that_are_longer_than_the_picture_do_not_slant_it() {
++        // What an AMD card makes of 720x1208, a phone's desktop, came out of the H.264 encoder as slanted
++        // lines. The last two have nothing to leave out: They must stay the very same buffer.
++        for (width, height, in_a_row) in [
++            (720u32, 1208u32, 768u32),
++            (1360, 768, 1408),
++            (3440, 1440, 3456),
++            (768, 1288, 768),
++            (1920, 1080, 1920),
++        ] {
++            let (row, long) = ((width * 4) as usize, (in_a_row * 4) as usize);
++            let picture: Vec<u8> = (0..row * height as usize)
++                .map(|i| (i.wrapping_mul(31) ^ (i >> 3)) as u8)
++                .collect();
++            let mut card = vec![0; long * height as usize];
++            for (to, from) in card.chunks_exact_mut(long).zip(picture.chunks_exact(row)) {
++                to[..row].copy_from_slice(from);
++            }
++            let (aw, ah) = (
++                crate::egfx::align_to_16(width),
++                crate::egfx::align_to_16(height),
++            );
++            let encoded = |frame: &VideoFrame| {
++                let lamco_pipewire::FrameBuffer::Memory(data) = &frame.buffer else {
++                    panic!("the picture is in memory");
++                };
++                let mut padded = Vec::new();
++                LamcoDisplayHandler::pad_frame_to_aligned(&mut padded, data, width, height, aw, ah);
++                padded
++            };
++            let right = padded_reference(&picture, width, height, aw, ah);
++
++            let mut frame = VideoFrame::with_data(
++                1,
++                width,
++                height,
++                in_a_row * 4,
++                lamco_pipewire::PixelFormat::BGRx,
++                0,
++                card,
++            );
++            let tight = in_a_row == width;
++            assert_eq!(encoded(&frame) == right, tight, "{width}x{height} as it comes");
++            let before = std::ptr::from_ref(match &frame.buffer {
++                lamco_pipewire::FrameBuffer::Memory(data) => data.as_ref(),
++                lamco_pipewire::FrameBuffer::DmaBuf(_) => unreachable!(),
++            });
++            super::leave_out_row_ends(&mut frame);
++            assert!(encoded(&frame) == right, "{width}x{height}");
++            assert_eq!(frame.stride, width * 4);
++            let after = std::ptr::from_ref(match &frame.buffer {
++                lamco_pipewire::FrameBuffer::Memory(data) => data.as_ref(),
++                lamco_pipewire::FrameBuffer::DmaBuf(_) => unreachable!(),
++            });
++            assert_eq!(std::ptr::eq(before, after), tight, "{width}x{height}: copied only when it must be");
++        }
++    }
++
++    #[test]
+     fn padding_into_a_stale_buffer_repeats_the_edges_and_leaves_nothing_behind() {
+         // 1920x1080 pads rows only, 1366x768 columns only, 30x20 both.
+         for (width, height) in [(1920u32, 1080u32), (1366, 768), (30, 20)] {
 --- a/src/server/egfx_sender.rs
 +++ b/src/server/egfx_sender.rs
 @@ -31,7 +31,7 @@
@@ -4423,7 +5073,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
              max_frames_in_flight,
              compression_mode,
              metrics: None,
-@@ -278,6 +293,11 @@
+@@ -278,6 +293,18 @@
          }
      }
  
@@ -4432,10 +5082,17 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
 +        self.tiles_only = tiles_only;
 +    }
 +
++    /// When H.264 pictures are held back: `egfx.flow_control`.
++    pub fn set_flow_rule(&mut self, rule: crate::egfx::flow_controller::FlowRule) {
++        if let Ok(mut fc) = self.handler_state.flow_controller.lock() {
++            fc.set_rule(rule);
++        }
++    }
++
      /// Attach a MetricsCollector and EGFX snapshot for performance monitoring.
      /// Called from server setup to enable metric recording in the handler.
      pub fn set_monitoring(
-@@ -371,6 +391,7 @@
+@@ -371,6 +398,7 @@
              self.force_avc420_only,
              self.max_frames_in_flight,
          );
@@ -4443,7 +5100,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
          if let Some(ref m) = self.metrics {
              handler.set_metrics(Arc::clone(m));
          }
-@@ -381,6 +402,11 @@
+@@ -381,6 +409,11 @@
              handler.set_health_reporter(r.clone());
          }
  
@@ -5019,7 +5676,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
                          session_handle
                              .notify_keyboard_keycode(42, false)
                              .await
-@@ -982,13 +1335,16 @@
+@@ -982,13 +1335,18 @@
          session_handle: &Arc<dyn crate::session::SessionHandle>,
          mouse_handler: &Arc<Mutex<MouseHandler>>,
          coordinate_transformer: &Arc<Mutex<CoordinateTransformer>>,
@@ -5030,14 +5687,16 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
          let mut mouse = mouse_handler.lock().await;
          let mut transformer = coordinate_transformer.lock().await;
 +        held.tell_how_the_client_points(&event, &transformer);
-+        let event = on_our_desktop(event, clients_desktop::served(), desktop_of(&transformer));
++        let desktop = desktop_of(&transformer);
++        clients_desktop::given(desktop);
++        let event = on_our_desktop(event, clients_desktop::served(), desktop);
  
 -        match event {
 +        match in_places(event, &mouse, &transformer)? {
              IronMouseEvent::Move { x, y } => {
                  trace!("Mouse move: x={}, y={}", x, y);
  
-@@ -1014,30 +1370,8 @@
+@@ -1014,30 +1372,8 @@
                  .await?;
              }
  
@@ -5070,7 +5729,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
  
              IronMouseEvent::Button {
                  x,
-@@ -1099,58 +1433,7 @@
+@@ -1099,58 +1435,7 @@
                  // cross-device sequence can't be made atomic this way
                  // regardless; sending the reposition first (as above) is
                  // already the best available mitigation for that case.
@@ -5130,7 +5789,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
                  session_handle
                      .stage_pointer_button(evdev_code, pressed)
                      .await
-@@ -1215,19 +1498,38 @@
+@@ -1215,19 +1500,40 @@
          session_handle: &Arc<dyn crate::session::SessionHandle>,
          touch_handler: &Arc<Mutex<TouchHandler>>,
          coordinate_transformer: &Arc<Mutex<CoordinateTransformer>>,
@@ -5154,7 +5813,9 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
          let mut touch = touch_handler.lock().await;
          let mut transformer = coordinate_transformer.lock().await;
  
-+        let (asked, desktop) = (clients_desktop::served(), desktop_of(&transformer));
++        let desktop = desktop_of(&transformer);
++        clients_desktop::given(desktop);
++        let asked = clients_desktop::served();
 +
          for frame in pdu.frames {
              for contact in frame.contacts {
@@ -5172,7 +5833,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
                      flags,
                      &mut transformer,
                  )?;
-@@ -1330,6 +1632,7 @@
+@@ -1330,6 +1636,7 @@
              primary_stream_id: Arc::clone(&self.primary_stream_id),
              input_tx: self.input_tx.clone(),
              last_client_pointer: Arc::clone(&self.last_client_pointer),
@@ -5180,7 +5841,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
          }
      }
  }
-@@ -1481,6 +1784,157 @@
+@@ -1481,6 +1788,157 @@
          assert_eq!(locate_on_output(&transformer, 71, x, y), (71, 300.0, 200.0));
      }
  
@@ -5338,7 +5999,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
      #[test]
      fn test_input_handler_clone() {
          // Verify clone compiles and works
-@@ -1534,6 +1988,55 @@
+@@ -1534,6 +1992,55 @@
      }
  
      #[test]
@@ -5396,15 +6057,19 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
          use crate::input::TouchContactFlags;
 --- a/src/server/mod.rs
 +++ b/src/server/mod.rs
-@@ -1199,6 +1199,7 @@
+@@ -1199,6 +1199,11 @@
              config.egfx.max_frames_in_flight,
              compression_mode,
          );
 +        gfx_factory.set_tiles_only(config.egfx.codec == "progressive");
++        gfx_factory.set_flow_rule(
++            crate::egfx::flow_controller::FlowRule::from_config(&config.egfx.flow_control)
++                .unwrap_or_default(),
++        );
          gfx_factory.set_monitoring(Arc::clone(&metrics), snapshot_collector.egfx_state());
          gfx_factory.set_health_reporter(health_reporter.clone());
  
-@@ -1942,6 +1943,7 @@
+@@ -1942,6 +1947,7 @@
          // PipeWire frames are still drained to keep the stream responsive,
          // but no CPU is wasted on encoding or queue pressure.
          display_handler.on_client_disconnect();
@@ -5720,7 +6385,7 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
      #[tokio::test]
 --- /dev/null
 +++ b/src/transport/link.rs
-@@ -0,0 +1,424 @@
+@@ -0,0 +1,458 @@
 +//! The way to the client: how much of what was sent is still waiting or under way.
 +//!
 +//! A picture that has to wait in line is out of date when it arrives, and the client sees the past:
@@ -5865,9 +6530,12 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
 +        }
 +        let mut info = TcpInfo::default();
 +        option(self.fd, libc::IPPROTO_TCP, libc::TCP_INFO, &mut info)?;
++        let unsent = u64::from(info.notsent_bytes);
 +        Some(Reading {
-+            unsent: info.notsent_bytes.into(),
-+            under_way: u64::from(info.unacked) * u64::from(info.snd_mss),
++            unsent,
++            // Not the number of segments by their size: To a gateway on this computer they may be
++            // 64 KB long, and hardly any is.
++            under_way: queued(self.fd)?.saturating_sub(unsent),
 +            // All ones before the first answer
 +            min_rtt: Duration::from_micros(info.min_rtt.min(info.rtt).into()),
 +            rate: info.delivery_rate,
@@ -5947,6 +6615,14 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
 +        )
 +    };
 +    (done == 0).then_some(())
++}
++
++/// Bytes that were written to a socket and have not been acknowledged, sent or not.
++fn queued(fd: RawFd) -> Option<u64> {
++    let mut bytes: libc::c_int = 0;
++    // SAFETY: The kernel writes one c_int.
++    let done = unsafe { libc::ioctl(fd, libc::TIOCOUTQ, &raw mut bytes) };
++    (done == 0).then(|| u64::try_from(bytes).unwrap_or(0))
 +}
 +
 +/// Set an option of TCP.
@@ -6112,6 +6788,29 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
 +            option(client.as_raw_fd(), libc::IPPROTO_TCP, 44, &mut set).unwrap();
 +            assert_eq!(set, 1000);
 +        }
++    }
++
++    #[test]
++    fn small_pictures_to_a_gateway_on_this_computer_are_small() {
++        // Its segments may be 64 KB long, and it takes its time to acknowledge. Two of them that
++        // were not even half full counted as more than may be on the way, and every other picture
++        // was held back.
++        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
++        let mut theirs = std::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap();
++        let (mut ours, _) = listener.accept().unwrap();
++        ours.set_nodelay(true).unwrap();
++        let link = Link::new(&ours).unwrap();
++        let mut most = 0;
++        for _ in 0..40 {
++            for _ in 0..3 {
++                ours.write_all(&[7; 5000]).unwrap();
++            }
++            most = most.max(link.read().unwrap().under_way);
++            theirs.read_exact(&mut [0; 15_000]).unwrap();
++            let later = link.read().unwrap();
++            assert!(later.under_way + later.unsent <= 15_000, "{later:?}");
++        }
++        assert!(most <= 15_000, "{most}");
 +    }
 +
 +    #[test]
@@ -6401,3 +7100,966 @@ What bi-os corrects in lamco-rdp-server 1.4.6 (build/stages/38-lamco.sh).
              let duration = start.elapsed();
              successor = replacement;
  
+--- a/crates/lamco-encoder-engine/src/h264/encoder.rs
++++ b/crates/lamco-encoder-engine/src/h264/encoder.rs
+@@ -352,6 +352,33 @@
+ ///
+ /// Requires the `h264` feature to be enabled.
+ #[cfg(feature = "h264")]
++/// Whether the client could have the picture better than it does.
++///
++/// While things move, OpenH264 gives a picture only so many bits, and text has grey smudges around
++/// it. The next pictures make good what it lacks, also when nothing changes any more: a page of
++/// text needs some 40 of them, 300 kB in all, and then nothing is left to send. A key frame would
++/// begin all over. After a large picture the encoder skips some, then sends empty ones, and only
++/// then goes on, so it takes patience to see that it is done.
++#[cfg(feature = "h264")]
++#[derive(Debug, Default)]
++struct Roughness {
++    /// How many more times to try. Counted, because the encoder's budget grows with every call, not
++    /// with time.
++    tries: u32,
++}
++
++#[cfg(feature = "h264")]
++impl Roughness {
++    /// A picture was encoded, or skipped with 0 bytes. The bitrate has `share` bytes for each.
++    fn encoded(&mut self, bytes: usize, share: f32) {
++        self.tries = self.tries.saturating_sub(1);
++        let shares = bytes as f32 / share;
++        if shares > 0.5 {
++            self.tries = self.tries.max((shares * 2.5) as u32 + 3);
++        }
++    }
++}
++
+ /// The AVC420 stream over one [`Backend`]: the keyframe policy (requests
+ /// and the periodic interval), padding to a hardware backend's aligned size,
+ /// the nominal path's mapping of a GPU buffer the backend cannot import,
+@@ -368,6 +395,9 @@
+     last_idr_time: std::time::Instant,
+     /// Periodic IDR interval in seconds (0 = disabled).
+     periodic_idr_interval_secs: u32,
++    /// Something went out since the last IDR.
++    changed_since_idr: bool,
++    roughness: Roughness,
+     /// Set by `request_idr`; consumed (and cleared) by the next encode.
+     force_next_idr: bool,
+     /// Optional diagnostics. None when both diagnostics flags are off (zero cost).
+@@ -545,6 +575,8 @@
+             current_level: level,
+             last_idr_time: std::time::Instant::now(),
+             periodic_idr_interval_secs: 0,
++            changed_since_idr: false,
++            roughness: Roughness::default(),
+             force_next_idr: false,
+             diagnostics: None,
+             last_imported: false,
+@@ -659,7 +691,12 @@
+         let params = EncodeParams {
+             force_keyframe: force_idr,
+         };
+-        let Some(bitstream) = self.backend.encode(input, timestamp_ms, &params)? else {
++        let encoded = self.backend.encode(input, timestamp_ms, &params)?;
++        self.roughness.encoded(
++            encoded.as_ref().map_or(0, |bitstream| bitstream.data.len()),
++            self.config.bitrate_kbps as f32 * 125.0 / self.config.max_fps.max(1.0),
++        );
++        let Some(bitstream) = encoded else {
+             return Ok(None);
+         };
+         if bitstream.data.is_empty() {
+@@ -673,13 +710,14 @@
+         // backend emits it as is. SPS/PPS are part of IDR frames and are never
+         // prepended to P-frames: MSTSC's MFT decoder reads an unexpected SPS/PPS
+         // as a parameter change and closes the channel under rapid frames.
+-        let label = if self.backend.info().latency == LatencyClass::Standard {
++        let label = if self.is_openh264() {
+             "AVC420"
+         } else {
+             "AVC420-HW"
+         };
+         let data = bitstream.data;
+         let is_keyframe = bitstream.keyframe;
++        self.changed_since_idr = !is_keyframe;
+         Self::log_nal_structure(&data, self.frame_count, is_keyframe);
+         super::encode_diagnostics::log_nal_hex_dump(&data, self.frame_count, label);
+         if let Some(d) = &self.diagnostics {
+@@ -752,6 +790,16 @@
+         debug!("AVC420: IDR requested (PLI or manual trigger)");
+     }
+ 
++    /// Whether the same picture once more may look better, see [`Roughness`]. How graphics cards
++    /// spend their bits is up to them, so they are not asked.
++    pub fn is_rough(&self) -> bool {
++        self.is_openh264() && self.roughness.tries > 0
++    }
++
++    fn is_openh264(&self) -> bool {
++        self.backend.info().latency == LatencyClass::Standard
++    }
++
+     /// Whether the next encode will trigger a periodic or requested IDR,
+     /// without consuming it. Lets callers force full-frame damage ahead of
+     /// an IDR that's about to fire.
+@@ -759,11 +807,19 @@
+         if self.force_next_idr {
+             return true;
+         }
+-        if self.periodic_idr_interval_secs > 0 {
+-            return self.last_idr_time.elapsed()
+-                >= std::time::Duration::from_secs(u64::from(self.periodic_idr_interval_secs));
+-        }
+-        false
++        self.wants_periodic_idr()
++    }
++
++    /// Whether the interval is over and a key frame can make something better. With OpenH264 it
++    /// never does: The next pictures make good what one lacks, see [`Roughness`], and it would undo
++    /// that. If nothing went out since the last one, another would only repeat what the client has.
++    /// A client whose decoder has failed asks for one.
++    fn wants_periodic_idr(&self) -> bool {
++        self.periodic_idr_interval_secs > 0
++            && self.changed_since_idr
++            && !self.is_openh264()
++            && self.last_idr_time.elapsed()
++                >= std::time::Duration::from_secs(u64::from(self.periodic_idr_interval_secs))
+     }
+ 
+     /// Check (and consume) whether this frame must be forced to an IDR,
+@@ -778,18 +834,14 @@
+             return true;
+         }
+ 
+-        if self.periodic_idr_interval_secs > 0 {
+-            let elapsed = self.last_idr_time.elapsed();
+-            let target = std::time::Duration::from_secs(u64::from(self.periodic_idr_interval_secs));
+-            if elapsed >= target {
+-                self.last_idr_time = std::time::Instant::now();
+-                info!(
+-                    "AVC420: forcing periodic IDR (elapsed={}ms, target={}ms)",
+-                    elapsed.as_millis(),
+-                    target.as_millis(),
+-                );
+-                return true;
+-            }
++        if self.wants_periodic_idr() {
++            info!(
++                "AVC420: forcing periodic IDR (elapsed={}ms, target={}ms)",
++                self.last_idr_time.elapsed().as_millis(),
++                u64::from(self.periodic_idr_interval_secs) * 1000,
++            );
++            self.last_idr_time = std::time::Instant::now();
++            return true;
+         }
+ 
+         false
+@@ -871,6 +923,9 @@
+     pub fn is_periodic_idr_due(&self) -> bool {
+         false
+     }
++    pub fn is_rough(&self) -> bool {
++        false
++    }
+     pub fn configure_periodic_idr(&mut self, _interval_secs: u32) {}
+ 
+     pub fn set_bitrate_kbps(&mut self, _kbps: u32) {}
+@@ -994,6 +1049,78 @@
+         );
+     }
+ 
++    /// Stands in for the encoder of a graphics card. Its first picture and those asked for are key
++    /// frames.
++    #[cfg(feature = "h264")]
++    struct Card(BackendInfo, bool);
++
++    #[cfg(feature = "h264")]
++    impl Backend for Card {
++        fn info(&self) -> &BackendInfo {
++            &self.0
++        }
++
++        fn encode(
++            &mut self,
++            _: Input<'_>,
++            _: u64,
++            params: &EncodeParams,
++        ) -> EncoderResult<Option<crate::backend::Bitstream>> {
++            let first = !std::mem::replace(&mut self.1, true);
++            let keyframe = first || params.force_keyframe;
++            Ok(Some(crate::backend::Bitstream {
++                data: vec![0, 0, 0, 1, if keyframe { 0x65 } else { 0x41 }],
++                keyframe,
++                imported: false,
++            }))
++        }
++
++        fn request_keyframe(&mut self) {}
++
++        fn set_bitrate(&mut self, _: u32) -> EncoderResult<()> {
++            Ok(())
++        }
++
++        fn set_qp_floor(&mut self, _: Option<u32>) -> EncoderResult<()> {
++            Ok(())
++        }
++    }
++
++    #[cfg(feature = "h264")]
++    fn on_a_graphics_card() -> Avc420Encoder {
++        let info = BackendInfo {
++            name: "test",
++            codecs: vec![crate::output::Codec::Avc420],
++            imports: Vec::new(),
++            device: None,
++            takes_nv12: false,
++            latency: LatencyClass::LowMs,
++            session_limit: None,
++            aligned: None,
++        };
++        Avc420Encoder::with_backend(Box::new(Card(info, false)), EncoderConfig::default()).unwrap()
++    }
++
++    #[cfg(feature = "h264")]
++    #[test]
++    fn a_periodic_key_frame_never_repeats_what_the_client_has() {
++        let mut encoder = on_a_graphics_card();
++        encoder.configure_periodic_idr(5);
++        let show = |encoder: &mut Avc420Encoder| {
++            let frame = encoder.encode_bgra(&[0; 1024], 16, 16, 0).unwrap();
++            frame.unwrap().is_keyframe
++        };
++        let hour = std::time::Duration::from_secs(3600);
++        assert!(show(&mut encoder));
++        encoder.last_idr_time -= hour;
++        assert!(!encoder.is_periodic_idr_due());
++        assert!(!show(&mut encoder));
++        assert!(encoder.is_periodic_idr_due());
++        assert!(show(&mut encoder));
++        encoder.last_idr_time -= hour;
++        assert!(!encoder.is_periodic_idr_due());
++    }
++
+     /// Before periodic-IDR support existed for AVC420, this codec never
+     /// participated in the artifact-recovery path `Avc444Encoder` already
+     /// had: `is_periodic_idr_due()` always returned `false` and
+@@ -1003,8 +1130,7 @@
+     #[cfg(feature = "h264")]
+     #[test]
+     fn test_avc420_periodic_idr_state_machine() {
+-        let config = EncoderConfig::default();
+-        let mut encoder = require_openh264!(Avc420Encoder::new(config));
++        let mut encoder = on_a_graphics_card();
+ 
+         // Disabled by default: never due, regardless of elapsed time.
+         assert!(!encoder.is_periodic_idr_due());
+@@ -1025,6 +1151,9 @@
+         );
+ 
+         // A short periodic interval fires once elapsed, without an explicit request.
++        encoder
++            .encode_bgra(&bgra_data, width, height, 1)
++            .expect("encode should succeed");
+         encoder.configure_periodic_idr(1);
+         assert!(
+             !encoder.is_periodic_idr_due(),
+@@ -1047,6 +1176,96 @@
+         assert!(!encoder.is_periodic_idr_due());
+     }
+ 
++    #[cfg(feature = "h264")]
++    const PAGE: (u32, u32) = (640, 480);
++
++    /// Dark strokes on white in three of four rows of 8 pixels, as text has them.
++    #[cfg(feature = "h264")]
++    fn page_of_text(seed: u32) -> Vec<u8> {
++        let (width, height) = PAGE;
++        let mut seed = seed;
++        let strokes: Vec<u8> = (0..(width / 2) * (height / 3))
++            .map(|_| {
++                seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
++                [20, 120, 250, 250][(seed >> 16) as usize % 4]
++            })
++            .collect();
++        (0..width * height)
++            .flat_map(|i| {
++                let (x, y) = (i % width, i / width);
++                let stroke = strokes[((y / 3) * (width / 2) + x / 2) as usize];
++                let v = if (y / 8) % 4 < 3 { stroke } else { 250 };
++                [v, v, v, 255]
++            })
++            .collect()
++    }
++
++    /// Bytes of the picture, and whether it is a key frame. None when the encoder skipped it.
++    #[cfg(feature = "h264")]
++    fn show(encoder: &mut Avc420Encoder, picture: &[u8]) -> Option<(usize, bool)> {
++        let frame = encoder.encode_bgra(picture, PAGE.0, PAGE.1, 0).unwrap()?;
++        Some((frame.data.len(), frame.is_keyframe))
++    }
++
++    #[cfg(feature = "h264")]
++    fn as_bi_os_has_it() -> EncoderConfig {
++        EncoderConfig {
++            content_mode: H264ContentMode::Screen,
++            max_fps: 60.0,
++            qp_min: 10,
++            qp_max: 40,
++            ..EncoderConfig::default()
++        }
++    }
++
++    #[cfg(feature = "h264")]
++    #[test]
++    fn a_picture_that_rests_gets_better_until_nothing_is_left_to_send() {
++        let mut encoder = require_openh264!(Avc420Encoder::new(as_bi_os_has_it()));
++        let (one, two) = (page_of_text(1), page_of_text(2));
++        show(&mut encoder, &one);
++        while show(&mut encoder, &two).is_none() {}
++        let mut better = 0;
++        let mut calls = 0;
++        while encoder.is_rough() {
++            better += u32::from(show(&mut encoder, &two).is_some_and(|(bytes, _)| bytes > 2000));
++            calls += 1;
++            assert!(calls < 200);
++        }
++        assert!(better >= 2, "{better} of {calls}");
++        for _ in 0..100 {
++            assert!(show(&mut encoder, &two).is_none_or(|(bytes, _)| bytes < 100));
++        }
++
++        // A letter, which has all the bits that it can use
++        let mut typed = two;
++        for y in 100..112 {
++            typed[((y * PAGE.0 + 100) * 4) as usize..][..32].fill(0);
++        }
++        while show(&mut encoder, &typed).is_none() {}
++        assert!(!encoder.is_rough());
++    }
++
++    /// It would throw away what the pictures since the last one have made good, for 200 kB every
++    /// five seconds.
++    #[cfg(feature = "h264")]
++    #[test]
++    fn openh264_makes_key_frames_only_when_asked() {
++        let mut encoder = require_openh264!(Avc420Encoder::new(as_bi_os_has_it()));
++        encoder.configure_periodic_idr(5);
++        show(&mut encoder, &page_of_text(1));
++        while show(&mut encoder, &page_of_text(2)).is_none() {}
++        encoder.changed_since_idr = true;
++        encoder.last_idr_time -= std::time::Duration::from_secs(3600);
++        assert!(encoder.is_rough());
++        assert!(!encoder.is_periodic_idr_due());
++
++        encoder.request_idr();
++        assert!(encoder.is_periodic_idr_due());
++        assert!(show(&mut encoder, &page_of_text(2)).is_some_and(|(_, is_keyframe)| is_keyframe));
++        assert!(!encoder.is_periodic_idr_due());
++    }
++
+     /// MS-RDPEGFX 3.3.8.3.1 mandates full-range BT.709; before this fix,
+     /// `encode_bgra` fed raw BGRA to `YUVBuffer::from_bgra8_source`, which
+     /// hardcodes openh264's limited-range BT.601 matrix internally (luma
+--- a/src/egfx/flow_controller.rs
++++ b/src/egfx/flow_controller.rs
+@@ -95,6 +95,48 @@
+ /// frames' worth is plenty: The record follows its ack within one display loop iteration.
+ const EARLY_ACKS_KEPT: usize = 16;
+ 
++/// How long the quickest answer is remembered. After that a client may have moved further away, as
++/// a phone that goes from Wi-Fi to mobile data.
++const QUICKEST_KEPT: Duration = Duration::from_secs(10);
++
++/// How much later than the quickest an answer may be before a picture is held back.
++const LATE: Duration = Duration::from_millis(45);
++
++/// How long it counts what the network has carried, and in how long a stretch of that time. Much
++/// shorter ones would take pictures that arrive in one go, after a pause, for a fast network.
++const CARRIED_LATELY: Duration = Duration::from_secs(2);
++const STRETCH: Duration = Duration::from_millis(200);
++
++/// So many bytes may always be under way: Letters that are typed do not fill a network.
++const ALWAYS_ALLOWED: usize = 16 * 1024;
++
++/// When a picture is held back until the client has answered (`egfx.flow_control`).
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
++pub enum FlowRule {
++    /// While the oldest answer is overdue. Then something has filled up on the way, or the client
++    /// is busy, and another picture would only wait behind the others. As long as the answers come
++    /// about as quickly as ever, there may be any number of pictures under way: to a far client
++    /// that are many. Answers are all that reaches from end to end when there is a gateway before
++    /// the server, as for a client in a browser: The kernel knows only the way to that.
++    #[default]
++    Delay,
++    /// By how many are under way, until all have been answered: the state machine above. It counts
++    /// for 30 pictures a second, so 60 are halved as soon as an answer takes longer than one
++    /// picture lasts.
++    Count,
++}
++
++impl FlowRule {
++    /// Parses the config value; `None` for anything but "delay" or "count".
++    pub fn from_config(value: &str) -> Option<Self> {
++        match value {
++            "delay" => Some(Self::Delay),
++            "count" => Some(Self::Count),
++            _ => None,
++        }
++    }
++}
++
+ #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+ pub enum ThrottlingState {
+     /// Encoder runs at full rate; pacing slots = ∞.
+@@ -113,6 +155,7 @@
+     frame_id: u32,
+     encoded_at: Instant,
+     acked_at: Option<Instant>,
++    bytes: usize,
+     /// 1 for P-slice (Main only), 2 for AVC444 IDR (Main + Aux).
+     /// Used by callers for diagnostic logging; the controller treats all
+     /// frames as a single slot for now.
+@@ -123,6 +166,7 @@
+ /// Configuration injected at construction. Defaults follow GNOME RD.
+ #[derive(Debug, Clone, Copy)]
+ pub struct FlowControllerConfig {
++    pub rule: FlowRule,
+     /// Target client refresh rate, used in the adaptive threshold formula.
+     /// 30fps default matches our common target.
+     pub refresh_rate: u32,
+@@ -135,6 +179,7 @@
+ impl Default for FlowControllerConfig {
+     fn default() -> Self {
+         Self {
++            rule: FlowRule::default(),
+             refresh_rate: 30,
+             activate_th_floor: ACTIVATE_THROTTLING_TH_DEFAULT,
+             deactivate_th: DEACTIVATE_THROTTLING_TH_DEFAULT,
+@@ -183,6 +228,13 @@
+ 
+     /// Frame ids the client acknowledged before the frame was recorded (see `EARLY_ACKS_KEPT`).
+     early_acks: VecDeque<u32>,
++
++    /// The quickest answer of the last `QUICKEST_KEPT` comes first, then those that will be once it
++    /// is too old, each slower and later than the one before.
++    quickest: VecDeque<(Instant, Duration)>,
++
++    /// Bytes that arrived in the last `CARRIED_LATELY`, by when the client said so.
++    carried: VecDeque<(Instant, usize)>,
+ }
+ 
+ impl FlowController {
+@@ -201,9 +253,16 @@
+             stats_throttle_exits: 0,
+             autodetect_rtt: None,
+             early_acks: VecDeque::with_capacity(EARLY_ACKS_KEPT),
++            quickest: VecDeque::new(),
++            carried: VecDeque::new(),
+         }
+     }
+ 
++    /// Use another rule from here on.
++    pub fn set_rule(&mut self, rule: FlowRule) {
++        self.config.rule = rule;
++    }
++
+     /// Wire a shared NetworkAutoDetect RTT handle. The server writes the latest
+     /// measured RTT into it; the controller reads it as a freshness floor (see
+     /// `effective_rtt`).
+@@ -214,7 +273,15 @@
+     /// Record that a frame has been encoded and submitted. Updates state
+     /// machine; may transition Inactive → Active if unacked exceeds threshold.
+     pub fn unack_frame(&mut self, frame_id: u32, n_subframes: u32) {
+-        let now = Instant::now();
++        self.record(frame_id, n_subframes, 0, Instant::now());
++    }
++
++    /// The same for a picture of so many bytes.
++    pub fn sent(&mut self, frame_id: u32, bytes: usize, now: Instant) {
++        self.record(frame_id, 1, bytes, now);
++    }
++
++    fn record(&mut self, frame_id: u32, n_subframes: u32, bytes: usize, now: Instant) {
+         // Already acknowledged: The round trip isn't known, so it gives no RTT sample.
+         let acked_at = self
+             .early_acks
+@@ -232,11 +299,15 @@
+             frame_id,
+             encoded_at: now,
+             acked_at,
++            bytes,
+             n_subframes,
+         });
+         while self.frames.len() > MAX_FRAME_HISTORY {
+             self.frames.pop_front();
+         }
++        if self.config.rule == FlowRule::Delay {
++            return;
++        }
+ 
+         let n_unacked = self.unacked_count();
+         let new_activate_th = self.adaptive_threshold();
+@@ -274,7 +345,10 @@
+     /// Record that the client acked a frame. Computes RTT, updates state
+     /// machine; may transition Active → Inactive if unacked falls below.
+     pub fn ack_frame(&mut self, frame_id: u32) {
+-        let now = Instant::now();
++        self.answered(frame_id, Instant::now());
++    }
++
++    pub fn answered(&mut self, frame_id: u32, now: Instant) {
+         let mut found_rtt: Option<Duration> = None;
+         for f in &mut self.frames {
+             if f.frame_id == frame_id && f.acked_at.is_none() {
+@@ -294,6 +368,18 @@
+             }
+             self.early_acks.push_back(frame_id);
+         }
++        if self.config.rule == FlowRule::Delay {
++            if let Some(rtt) = found_rtt {
++                self.note_quickest(now, rtt);
++                let bytes = self.frames.iter().find(|frame| frame.frame_id == frame_id);
++                self.carried
++                    .push_back((now, bytes.map_or(0, |frame| frame.bytes)));
++                while now.saturating_duration_since(self.carried[0].0) > CARRIED_LATELY {
++                    self.carried.pop_front();
++                }
++            }
++            return;
++        }
+ 
+         let n_unacked = self.unacked_count();
+ 
+@@ -343,6 +429,8 @@
+         self.frames.clear();
+         self.rtt_samples.clear();
+         self.early_acks.clear();
++        self.quickest.clear();
++        self.carried.clear();
+         if self.state != ThrottlingState::Inactive {
+             info!(
+                 from_state = ?self.state,
+@@ -398,7 +486,30 @@
+     /// Should the encoder pause? Returns true when `total_frame_slots == 0`.
+     /// Display loop checks this before encoding each frame.
+     pub fn should_throttle(&self) -> bool {
+-        self.total_frame_slots == 0
++        self.holds_back(Instant::now())
++    }
++
++    pub fn holds_back(&self, now: Instant) -> bool {
++        match self.config.rule {
++            FlowRule::Delay => self.is_overdue(now),
++            FlowRule::Count => self.total_frame_slots == 0,
++        }
++    }
++
++    /// What the network has carried in the best `STRETCH` lately, in kbit/s.
++    pub fn carried_kbps(&self, now: Instant) -> u32 {
++        let (mut first, mut bytes, mut most) = (0, 0, 0);
++        for &(at, more) in &self.carried {
++            bytes += more;
++            while at.saturating_duration_since(self.carried[first].0) >= STRETCH {
++                bytes -= self.carried[first].1;
++                first += 1;
++            }
++            if now.saturating_duration_since(at) <= CARRIED_LATELY {
++                most = most.max(bytes);
++            }
++        }
++        (most as u64 * 8 / STRETCH.as_millis() as u64) as u32
+     }
+ 
+     /// Diagnostic accessors.
+@@ -428,6 +539,39 @@
+ 
+     // -- internal --
+ 
++    fn note_quickest(&mut self, now: Instant, rtt: Duration) {
++        while self
++            .quickest
++            .back()
++            .is_some_and(|&(_, slower)| rtt <= slower)
++        {
++            self.quickest.pop_back();
++        }
++        self.quickest.push_back((now, rtt));
++        while self.quickest.len() > 1
++            && now.saturating_duration_since(self.quickest[0].0) > QUICKEST_KEPT
++        {
++            self.quickest.pop_front();
++        }
++    }
++
++    /// Whether the client should have answered for longer than it may take.
++    fn is_overdue(&self, now: Instant) -> bool {
++        // An answer counts for all the pictures before it
++        let mut under_way = 0;
++        let mut oldest = None;
++        for frame in self.frames.iter().rev() {
++            if frame.acked_at.is_some() {
++                break;
++            }
++            under_way += frame.bytes;
++            oldest = Some(frame.encoded_at);
++        }
++        let quickest = self.quickest.front().map_or(self.avg_rtt, |&(_, rtt)| rtt);
++        under_way > ALWAYS_ALLOWED
++            && oldest.is_some_and(|sent| now.saturating_duration_since(sent) > quickest + LATE)
++    }
++
+     /// RTT used for the adaptive threshold. Policy: the FrameAck-derived
+     /// `avg_rtt` while a sample is fresh (within `RTT_AVG_WINDOW`); otherwise
+     /// the NetworkAutoDetect RTT (refreshed independently of frame traffic), so
+@@ -546,8 +690,140 @@
+ mod tests {
+     use super::*;
+ 
++    /// Pictures of `bytes` leave every 17 ms for a client `away` milliseconds there and back, over
++    /// a link of `kbps`. How many reach it in a second, and how long the slowest took.
++    fn over(rule: FlowRule, away: u64, kbps: u64, bytes: usize) -> (usize, u64) {
++        let ms = Duration::from_millis;
++        let mut fc = FlowController::new(FlowControllerConfig {
++            rule,
++            ..FlowControllerConfig::default()
++        });
++        let start = Instant::now();
++        let (mut free, mut under_way) = (0u64, VecDeque::new());
++        let (mut arrived, mut slowest) = (0, 0);
++        for now in 0..6000u64 {
++            while under_way
++                .front()
++                .is_some_and(|&(_, _, answer)| answer <= now)
++            {
++                let (id, sent, answer): (u32, u64, u64) = under_way.pop_front().unwrap();
++                fc.answered(id, start + ms(answer));
++                if (1000..5000).contains(&sent) {
++                    arrived += 1;
++                    slowest = slowest.max(answer - sent);
++                }
++            }
++            if now % 17 == 0 && !fc.holds_back(start + ms(now)) {
++                fc.sent(now as u32, bytes, start + ms(now));
++                free = free.max(now) + bytes as u64 * 8 / kbps;
++                under_way.push_back((now as u32, now, free + away));
++            }
++        }
++        (arrived / 4, slowest)
++    }
++
++    #[test]
++    fn a_far_client_gets_every_picture_and_none_waits_on_a_slow_way() {
++        // As it was: Half of them stay behind as soon as an answer takes longer than a picture
++        assert!(over(FlowRule::Count, 100, 50_000, 14_000).0 < 40);
++        for away in [2, 20, 50, 100, 200] {
++            let (pictures, slowest) = over(FlowRule::Delay, away, 50_000, 14_000);
++            assert!(pictures >= 57, "{away} ms: {pictures}");
++            assert!(slowest <= away + 5, "{away} ms: {slowest}");
++        }
++        // A way that carries two thirds of it: as much as fits. What waits there is what left
++        // before the first answer was overdue, so it is more for a far client, until the bitrate
++        // has come down.
++        for away in [20, 60, 120] {
++            let (pictures, slowest) = over(FlowRule::Delay, away, 4500, 14_000);
++            assert!((30..=41).contains(&pictures), "{away} ms: {pictures}");
++            assert!(slowest <= away * 3 / 2 + 130, "{away} ms: {slowest}");
++        }
++    }
++
++    #[test]
++    fn what_the_network_carries_is_what_arrived_in_the_best_stretch_lately() {
++        let ms = Duration::from_millis;
++        let mut fc = FlowController::new(FlowControllerConfig::default());
++        let start = Instant::now();
++        assert_eq!(fc.carried_kbps(start), 0);
++        for i in 0..60u32 {
++            let at = start + ms(u64::from(i) * 20);
++            fc.sent(i, 5000, at);
++            fc.answered(i, at + ms(5));
++        }
++        assert_eq!(fc.carried_kbps(start + ms(1200)), 2000);
++        // ten that wait for each other and arrive in one go
++        for i in 60..70 {
++            fc.sent(i, 5000, start + ms(2000));
++        }
++        for i in 60..70 {
++            fc.answered(i, start + ms(2300));
++        }
++        assert_eq!(fc.carried_kbps(start + ms(2300)), 2000);
++        assert_eq!(fc.carried_kbps(start + ms(4400)), 0);
++    }
++
++    #[test]
++    fn a_large_picture_goes_alone_and_small_ones_are_never_held() {
++        let ms = Duration::from_millis;
++        let mut fc = FlowController::new(FlowControllerConfig::default());
++        let start = Instant::now();
++        fc.sent(1, 2_000, start);
++        fc.answered(1, start + ms(60));
++        // a key frame of 120 kB on a way that needs 200 ms for it
++        fc.sent(2, 120_000, start + ms(100));
++        assert!(!fc.holds_back(start + ms(150)), "it is not overdue yet");
++        assert!(fc.holds_back(start + ms(260)));
++        fc.answered(2, start + ms(360));
++        assert!(!fc.holds_back(start + ms(361)));
++        // letters that are typed while the network stutters
++        for i in 0..5 {
++            fc.sent(3 + i, 1_100, start + ms(400));
++        }
++        assert!(!fc.holds_back(start + ms(900)));
++    }
++
++    #[test]
++    fn an_answer_counts_for_the_pictures_before_it() {
++        let ms = Duration::from_millis;
++        let mut fc = FlowController::new(FlowControllerConfig::default());
++        let start = Instant::now();
++        for id in 1..=3 {
++            fc.sent(id, 30_000, start);
++        }
++        fc.answered(3, start + ms(30)); // 1 and 2 are lost, or the client saves itself the trouble
++        assert!(!fc.holds_back(start + ms(900)));
++    }
++
++    #[test]
++    fn a_way_that_became_longer_is_believed_after_a_while() {
++        let ms = Duration::from_millis;
++        let mut fc = FlowController::new(FlowControllerConfig::default());
++        let start = Instant::now();
++        let mut held = [0; 2];
++        // from Wi-Fi, 5 ms away, to mobile data, 90 ms away
++        for i in 0..1200u64 {
++            let (at, away) = (i * 17, if i < 100 { 5 } else { 90 });
++            for earlier in i.saturating_sub(12)..i {
++                let e = earlier * 17 + if earlier < 100 { 5 } else { 90 };
++                if at.saturating_sub(17) < e && e <= at {
++                    fc.answered(earlier as u32, start + ms(e));
++                }
++            }
++            if fc.holds_back(start + ms(at)) {
++                held[usize::from(900 <= i)] += 1;
++            }
++            fc.sent(i as u32, 14_000, start + ms(at));
++            let _ = away;
++        }
++        assert!(held[0] > 0, "at first it looks like a queue");
++        assert_eq!(held[1], 0);
++    }
++
+     fn cfg() -> FlowControllerConfig {
+         FlowControllerConfig {
++            rule: FlowRule::Count,
+             refresh_rate: 30,
+             activate_th_floor: 2,
+             deactivate_th: 1,
+--- a/src/performance/encoding_adaptation.rs
++++ b/src/performance/encoding_adaptation.rs
+@@ -368,6 +368,11 @@
+     congestion_signal: CongestionSignal,
+     /// Consecutive bitrate evaluations that saw a high RTT.
+     high_rtt_run: u32,
++    /// Pictures are held back while an answer is overdue (`egfx.flow_control = "delay"`): how many
++    /// there were to send since the last evaluation, and how many of them had to wait.
++    waits: Option<(u32, u32)>,
++    /// What the network has carried lately, in kbit/s.
++    carried: u32,
+ }
+ 
+ /// Frame rate assumed until the caller supplies the session's own.
+@@ -394,9 +399,52 @@
+             frame_rate: DEFAULT_FRAME_RATE,
+             congestion_signal,
+             high_rtt_run: 0,
++            waits: None,
++            carried: 0,
+         }
+     }
+ 
++    /// Pictures are held back while an answer is overdue. Then the round trip hardly grows, and how
++    /// many have to wait tells whether the network carries the bitrate.
++    #[must_use]
++    pub fn by_waits(mut self, yes: bool) -> Self {
++        self.waits = (yes && self.congestion_signal == CongestionSignal::Rtt).then_some((0, 0));
++        self
++    }
++
++    /// There was a picture to send, and it had to wait or not. The network has `carried` so many
++    /// kbit/s lately.
++    pub fn picture(&mut self, waits: bool, carried: u32) {
++        if let Some((all, waited)) = &mut self.waits {
++            *all += 1;
++            *waited += u32::from(waits);
++            self.carried = carried;
++        }
++    }
++
++    /// Down at once to what the network carries, and up only while nothing waits: The way in
++    /// between is where the bitrate belongs. The rule for the round trip climbs between its cuts,
++    /// and those are damped, so on a slow network it never came down to that.
++    ///
++    /// Pictures also wait where a mobile network only stutters. That carries all there is, only not
++    /// evenly, and less data would not help.
++    fn after_waits(&mut self, all: u32, waited: u32) -> u32 {
++        let now = self.current_bitrate_kbps;
++        self.current_bitrate_kbps = match waited * 100 / all.max(1) {
++            30.. if self.carried < now / 10 * 9 => self.carried.max(now / 2),
++            5.. => now,
++            _ => now.saturating_add((now / 50).max(MIN_BITRATE_STEP_KBPS)),
++        }
++        .clamp(self.config.min_bitrate_kbps, self.config.max_bitrate_kbps);
++        if self.current_bitrate_kbps != now {
++            debug!(
++                "Bitrate adaptation: {now} → {} kbps ({waited} of {all} pictures had to wait)",
++                self.current_bitrate_kbps
++            );
++        }
++        self.current_bitrate_kbps
++    }
++
+     /// Frame rate the session encodes at, used to express the client's
+     /// buffered-byte backlog in frames for the queue thresholds.
+     #[must_use]
+@@ -535,6 +583,10 @@
+             return self.current_bitrate_kbps;
+         }
+         self.last_bitrate_evaluation = Instant::now();
++        if let Some((all, waited)) = self.waits {
++            self.waits = Some((0, 0));
++            return self.after_waits(all, waited);
++        }
+ 
+         // Learn the lowest RTT seen as the "healthy network" baseline.
+         let baseline_ms = *self.rtt_baseline_ms.get_or_insert(effective_rtt_ms);
+@@ -948,6 +1000,132 @@
+     }
+ 
+     #[test]
++    fn bitrate_comes_down_to_what_the_network_carries_and_goes_up_when_nothing_waits() {
++        let config = EncodingAdaptationConfig {
++            evaluation_interval_ms: 0,
++            base_bitrate_kbps: 5000,
++            ..EncodingAdaptationConfig::default()
++        };
++        let mut adapt = EncodingAdaptation::new(config, test_state(0)).by_waits(true);
++        let mut after = |waiting: usize, carried: u32| {
++            (0..30).for_each(|i| adapt.picture(i < waiting, carried));
++            adapt.adapted_bitrate_kbps(100, Some(400)) // neither of these matters
++        };
++        assert_eq!(after(20, 5200), 5000, "it carries all, only not evenly");
++        assert_eq!(after(20, 1900), 2500, "by half at most");
++        assert_eq!(after(20, 1900), 1900);
++        assert_eq!(after(4, 1900), 1900, "a few wait: That is what it carries");
++        assert_eq!(after(0, 1900), 2000);
++        assert_eq!(after(1, 1900), 2100);
++        (0..40).for_each(|_| {
++            after(30, 100);
++        });
++        assert_eq!(
++            after(30, 100),
++            EncodingAdaptationConfig::default().min_bitrate_kbps
++        );
++        (0..200).for_each(|_| {
++            after(0, 100);
++        });
++        assert_eq!(
++            after(0, 100),
++            EncodingAdaptationConfig::default().max_bitrate_kbps
++        );
++    }
++
++    /// How the bitrate and the rule for holding pictures back get along, for 25 seconds after the
++    /// first 15.
++    #[derive(Debug)]
++    struct Outcome {
++        kbps: u32,
++        /// that arrived, a second
++        pictures: usize,
++        /// milliseconds from the server to the client and back
++        median: u64,
++    }
++
++    /// 60 pictures a second to a client `away` milliseconds there and back, over a link of `kbps`.
++    /// As in a mobile network each packet takes `jitter` milliseconds longer on average, often none
++    /// and at times several times as long, and those behind it have to wait, too: two packets
++    /// there, one back.
++    fn over(away: u64, link: u64, jitter: u64) -> Outcome {
++        let ms = std::time::Duration::from_millis;
++        let config = EncodingAdaptationConfig {
++            evaluation_interval_ms: 0,
++            base_bitrate_kbps: 5000,
++            ..EncodingAdaptationConfig::default()
++        };
++        let mut adapt = EncodingAdaptation::new(config, test_state(0)).by_waits(true);
++        let mut flow = crate::egfx::flow_controller::FlowController::new(Default::default());
++        let start = Instant::now();
++        let mut seed = 1u64;
++        let mut chance = || {
++            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
++            ((seed >> 33) % 1000 + 1) as f64 / 1000.0
++        };
++        let mut under_way = std::collections::VecDeque::new();
++        let (mut free, mut there, mut back) = (0u64, 0u64, 0u64);
++        let (mut kbps, mut sum, mut took) = (5000, 0, Vec::new());
++        for now in 0..40_000u64 {
++            while under_way
++                .front()
++                .is_some_and(|&(_, _, answer)| answer <= now)
++            {
++                let (id, sent, answer): (u32, u64, u64) = under_way.pop_front().unwrap();
++                flow.answered(id, start + ms(answer));
++                if sent > 15_000 {
++                    took.push(answer - sent);
++                }
++            }
++            if now % 17 == 0 {
++                let waits = flow.holds_back(start + ms(now));
++                adapt.picture(waits, flow.carried_kbps(start + ms(now)));
++                if !waits {
++                    let bytes = f64::from(kbps) * 125.0 / 60.0 * (0.6 + 0.6 * chance());
++                    flow.sent(now as u32, bytes as usize, start + ms(now));
++                    let mut longer = || (-chance().ln() * jitter as f64) as u64;
++                    free = free.max(now) + bytes as u64 * 8 / link;
++                    there = there.max(free + away / 2 + longer().max(longer()));
++                    back = back.max(there + away / 2 + longer());
++                    under_way.push_back((now as u32, now, back));
++                }
++            }
++            if now % 500 == 499 {
++                kbps = adapt.adapted_bitrate_kbps(0, None);
++                sum += if now > 15_000 { kbps } else { 0 };
++            }
++        }
++        took.sort_unstable();
++        Outcome {
++            kbps: sum / 50,
++            pictures: took.len() / 25,
++            median: took[took.len() / 2],
++        }
++    }
++
++    #[test]
++    fn the_bitrate_follows_what_the_way_carries_and_not_how_it_stutters() {
++        let wide = over(80, 50_000, 0);
++        assert!(wide.kbps > 9000 && wide.pictures >= 57, "{wide:?}");
++        for (away, link) in [(80, 5000), (80, 2000), (20, 2000), (150, 3000)] {
++            let full = over(away, link, 0);
++            let share = u64::from(full.kbps) * 100 / link;
++            assert!((90..=140).contains(&share), "{link}: {full:?}");
++            assert!(full.pictures >= 45, "{link}: {full:?}");
++            assert!(full.median <= away + 60, "{link}: {full:?}");
++        }
++        for (away, link, jitter, kbps) in [
++            (80, 10_000, 10, 5000),
++            (40, 20_000, 15, 4000),
++            (80, 10_000, 20, 2000),
++        ] {
++            let stutters = over(away, link, jitter);
++            assert!(stutters.kbps >= kbps, "{jitter}: {stutters:?}");
++            assert!(stutters.pictures >= 35, "{jitter}: {stutters:?}");
++        }
++    }
++
++    #[test]
+     fn bitrate_ignores_millisecond_jitter_on_a_fast_link() {
+         let state = test_state(0);
+         let mut config = EncodingAdaptationConfig::default();

@@ -159,10 +159,14 @@ certificate; it is your own computer's.
 
 ### From a Windows PC
 
-The PC gets H.264, encoded by the bi-os processor. If scrolling stutters, try the phone's way of sending pictures: set
-`codec = "progressive"` in the `[egfx]` section of `~/.config/lamco-rdp-server/config.toml`, then run
-`systemctl --user restart app-io.lamco.rdp-server`. Text and scrolling get much faster, video takes more bandwidth. Remove
-the line to go back.
+The PC gets H.264, encoded by the bi-os processor, which makes red and dark blue text a little dull. If you need exact
+colours, or scrolling stutters, try the phone's way of sending pictures: in the `[egfx]` section of
+`~/.config/lamco-rdp-server/config.toml`, change the line `codec` to `codec = "progressive"` (add it if there is none), then
+run `systemctl --user restart app-io.lamco.rdp-server`. Text and scrolling get much faster, video takes more bandwidth. Change
+it back to `"avc420"` to return.
+
+There may be only one `codec` line in that section. With two, or with a misspelled value, the server does not start, and you can
+no longer get in from outside.
 
 ### From a phone
 
@@ -183,6 +187,7 @@ Use Microsoft's **Windows App** (iPhone, Android).
 | Slow on 4G/5G | Run `tailscale status` on bi-os while connected. `relay` on the phone's line means a detour. To go `direct`, enable IPv6 on your home router or forward UDP port 41641 to the bi-os computer. Do not open port 3389 |
 | Occasional stalls on Wi-Fi | Cable the bi-os computer, put the phone on 5 GHz, try router channel 44 then 149 |
 | Streaks or wrong patches after scrolling | Add `move_parts = false` under `[egfx]` in `~/.config/lamco-rdp-server/config.toml`, then `systemctl --user restart app-io.lamco.rdp-server`. Scrolling gets heavier |
+| In a browser or on a PC, scrolling lags more and more | Change `flow_control` to `"count"` under `[egfx]` in `~/.config/lamco-rdp-server/config.toml` (add the line if there is none), then `systemctl --user restart app-io.lamco.rdp-server`. Fewer frames arrive then |
 | Clicks miss the arrow | Click the screen corners a few times, then see how the device reports them: `journalctl --user-unit=app-io.lamco.rdp-server -b \| grep "client clicked"` |
 
 See also the [security notes on RDP](security.md#remote-desktop).

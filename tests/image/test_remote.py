@@ -133,6 +133,23 @@ def test_the_settings_are_ones_that_the_server_knows(rootfs):
     assert not [name for name in names(ours) if name.encode() not in known]
 
 
+SETTINGS = """
+mount -t proc proc "$1/proc"; mount -t tmpfs tmpfs "$1/tmp"
+ours=/etc/skel/.config/lamco-rdp-server/config.toml
+sed 's/^codec = .*/codec = "progressive"/' "$1$ours" >"$1/tmp/progressive.toml"
+for file in $ours /tmp/progressive.toml; do
+    chroot "$1" env -i HOME=/tmp PATH=/usr/bin lamco-rdp-server --config $file --show-capabilities 2>&1; echo "$file: $?"
+done
+"""
+
+
+def test_the_server_starts_with_the_settings_and_with_the_one_that_the_guide_suggests(rootfs):
+    # A word that it does not take stops it, and nobody gets in from outside any more.
+    done = subprocess.run(["unshare", "--mount", "--pid", "--fork", "sh", "-c", SETTINGS, "sh", rootfs], capture_output=True, text=True, timeout=60)
+    assert "config.toml: 0" in done.stdout and "/tmp/progressive.toml: 0" in done.stdout, done.stdout[-900:]
+    assert "ERROR" not in done.stdout and "ignored:" not in done.stdout, done.stdout
+
+
 def test_the_screen_fits_the_device_that_connects(rootfs):
     service = (rootfs / "etc/systemd/user/app-io.lamco.rdp-server.service.d/bi-os.conf").read_text()
     # The package sets RUST_LOG=info; ours comes later and counts. Only this one part tells more.
